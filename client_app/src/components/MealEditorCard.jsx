@@ -1,15 +1,17 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { FOOD_BY_ID, FOOD_LIBRARY } from "../data/mockFoods";
-import { computeMealTotals } from "../utils/dietCalculations";
+import { buildFoodMap, computeMealTotals } from "../utils/dietCalculations";
 import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../utils/theme";
 
 /**
@@ -18,26 +20,52 @@ import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../utils/theme";
 export function MealEditorCard({
   title,
   items = [],
+  foodLibrary = FOOD_LIBRARY,
   onChangeFood,
   onChangeQty,
   onAddFood,
 }) {
   const [pickerItemId, setPickerItemId] = useState(null);
   const [search, setSearch] = useState("");
-  const totals = computeMealTotals(items);
+  const [busyKey, setBusyKey] = useState(null);
+  const isMountedRef = useRef(true);
+  const foodMap = buildFoodMap(foodLibrary);
+  const totals = computeMealTotals(items, foodMap);
 
-  const filteredFoods = FOOD_LIBRARY.filter((f) =>
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const filteredFoods = foodLibrary.filter((f) =>
     f.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
 
-  function handleSelectFood(foodId) {
-    if (pickerItemId === "__NEW__") {
-      onAddFood(foodId);
-    } else if (pickerItemId) {
-      onChangeFood(pickerItemId, foodId);
+  async function runBusy(key, fn) {
+    if (busyKey) return;
+    setBusyKey(key);
+    try {
+      await fn();
+    } catch {
+      // Errors handled gracefully by caller/context
+    } finally {
+      if (isMountedRef.current) {
+        setBusyKey(null);
+      }
     }
+  }
+
+  async function handleSelectFood(foodId) {
+    const targetId = pickerItemId;
     setPickerItemId(null);
     setSearch("");
+    if (targetId === "__NEW__") {
+      await runBusy("add", () => onAddFood(foodId));
+    } else if (targetId) {
+      await runBusy(`${targetId}-food`, () => onChangeFood(targetId, foodId));
+    }
   }
 
   return (
@@ -69,7 +97,9 @@ export function MealEditorCard({
         </Text>
       ) : (
         items.map((item) => {
-          const food = FOOD_BY_ID[item.foodId];
+          const food =
+            foodMap[item.foodItemId || item.foodId] || FOOD_BY_ID[item.foodId];
+          const displayName = food?.name || item.customName || "Select food";
           return (
             <View
               key={item.id}
@@ -80,7 +110,9 @@ export function MealEditorCard({
                 gap: 8,
               }}
             >
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={Boolean(busyKey)}
                 onPress={() => setPickerItemId(item.id)}
                 style={{
                   flex: 1,
@@ -93,6 +125,7 @@ export function MealEditorCard({
                   borderColor: COLORS.inputBorder,
                   backgroundColor: "#FFFFFF",
                   paddingHorizontal: 12,
+                  opacity: busyKey && busyKey !== `${item.id}-food` ? 0.65 : 1,
                 }}
               >
                 <Text
@@ -105,14 +138,20 @@ export function MealEditorCard({
                   }}
                   numberOfLines={1}
                 >
-                  {food?.name || "Select food"}
+                  {displayName}
                 </Text>
-                <Ionicons name="caret-down" size={12} color="#334155" />
-              </Pressable>
+                {busyKey === `${item.id}-food` ? (
+                  <ActivityIndicator size="small" color={COLORS.navy} />
+                ) : (
+                  <Ionicons name="caret-down" size={12} color="#334155" />
+                )}
+              </TouchableOpacity>
 
-              <Pressable
-                onPress={() => onChangeQty(item.id, -1)}
-                accessibilityLabel={`Decrease ${food?.name || "food"} quantity`}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={Boolean(busyKey)}
+                onPress={() => runBusy(`${item.id}-dec`, () => onChangeQty(item.id, -1))}
+                accessibilityLabel={`Decrease ${displayName} quantity`}
                 style={{
                   width: 42,
                   height: 42,
@@ -120,12 +159,17 @@ export function MealEditorCard({
                   justifyContent: "center",
                   borderRadius: 10,
                   backgroundColor: COLORS.mutedTile,
+                  opacity: busyKey && busyKey !== `${item.id}-dec` ? 0.6 : 1,
                 }}
               >
-                <Text style={{ fontSize: 20, fontWeight: "700", color: COLORS.ink }}>
-                  −
-                </Text>
-              </Pressable>
+                {busyKey === `${item.id}-dec` ? (
+                  <ActivityIndicator size="small" color={COLORS.ink} />
+                ) : (
+                  <Text style={{ fontSize: 20, fontWeight: "700", color: COLORS.ink }}>
+                    −
+                  </Text>
+                )}
+              </TouchableOpacity>
 
               <View style={{ minWidth: 26, alignItems: "center" }}>
                 <Text style={{ fontSize: 15, fontWeight: "800", color: COLORS.ink }}>
@@ -133,9 +177,11 @@ export function MealEditorCard({
                 </Text>
               </View>
 
-              <Pressable
-                onPress={() => onChangeQty(item.id, 1)}
-                accessibilityLabel={`Increase ${food?.name || "food"} quantity`}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={Boolean(busyKey)}
+                onPress={() => runBusy(`${item.id}-inc`, () => onChangeQty(item.id, 1))}
+                accessibilityLabel={`Increase ${displayName} quantity`}
                 style={{
                   width: 42,
                   height: 42,
@@ -143,12 +189,17 @@ export function MealEditorCard({
                   justifyContent: "center",
                   borderRadius: 10,
                   backgroundColor: COLORS.yellow,
+                  opacity: busyKey && busyKey !== `${item.id}-inc` ? 0.6 : 1,
                 }}
               >
-                <Text style={{ fontSize: 20, fontWeight: "700", color: COLORS.ink }}>
-                  +
-                </Text>
-              </Pressable>
+                {busyKey === `${item.id}-inc` ? (
+                  <ActivityIndicator size="small" color={COLORS.ink} />
+                ) : (
+                  <Text style={{ fontSize: 20, fontWeight: "700", color: COLORS.ink }}>
+                    +
+                  </Text>
+                )}
+              </TouchableOpacity>
             </View>
           );
         })
@@ -168,23 +219,37 @@ export function MealEditorCard({
         </Text>
       ) : null}
 
-      <Pressable
+      <TouchableOpacity
+        activeOpacity={0.82}
+        disabled={Boolean(busyKey)}
         onPress={() => setPickerItemId("__NEW__")}
         style={{
           height: 42,
+          flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
+          gap: 8,
           borderRadius: 10,
           borderWidth: 1.2,
           borderStyle: "dashed",
           borderColor: COLORS.navy,
           backgroundColor: "#FFFFFF",
+          opacity: busyKey && busyKey !== "add" ? 0.6 : 1,
         }}
       >
-        <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.navy }}>
-          + Add another food
-        </Text>
-      </Pressable>
+        {busyKey === "add" ? (
+          <>
+            <ActivityIndicator size="small" color={COLORS.navy} />
+            <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.navy }}>
+              Adding food...
+            </Text>
+          </>
+        ) : (
+          <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.navy }}>
+            + Add another food
+          </Text>
+        )}
+      </TouchableOpacity>
 
       <Modal
         visible={Boolean(pickerItemId)}

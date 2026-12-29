@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../utils/theme";
 import { meldInputSchema } from "../validators/profile.validator";
 import { GradientButton } from "./GradientButton";
+import { LoadingTouchable } from "./LoadingTouchable";
 
 const FIELDS = [
   { key: "inr", label: "INR", placeholder: "e.g. 1.2" },
@@ -32,6 +33,16 @@ export function MeldCalculatorModal({
   const [errors, setErrors] = useState({});
   const [resultLabel, setResultLabel] = useState("");
   const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [calculating, setCalculating] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (visible) {
@@ -44,6 +55,8 @@ export function MeldCalculatorModal({
       setErrors({});
       setResultLabel("");
       setNotice("");
+      setSaving(false);
+      setCalculating(false);
     }
   }, [visible, initialValues]);
 
@@ -68,16 +81,34 @@ export function MeldCalculatorModal({
       setNotice("");
       return;
     }
-    setResultLabel("Pending");
-    setNotice(
-      "Validated lab values are ready. Verified clinical MELD calculation will be connected once approved in Phase 4.",
-    );
+    setCalculating(true);
+    setTimeout(() => {
+      if (!isMountedRef.current) return;
+      setCalculating(false);
+      setResultLabel("Pending");
+      setNotice(
+        "Validated lab values are ready. Verified clinical MELD calculation is pending approved formula integration.",
+      );
+    }, 300);
   }
 
-  function handleSave() {
-    if (!validateInputs()) return;
-    onSave(values);
-    setNotice("Lab values saved locally to your profile.");
+  async function handleSave() {
+    if (!validateInputs() || saving) return;
+    setSaving(true);
+    try {
+      await onSave(values);
+      if (isMountedRef.current) {
+        setNotice("Lab values saved to your profile (score remains Pending).");
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setNotice("Could not save lab values. Please try again.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
+    }
   }
 
   return (
@@ -209,7 +240,11 @@ export function MeldCalculatorModal({
                   justifyContent: "space-between",
                 }}
               >
-                <Pressable
+                <LoadingTouchable
+                  loading={calculating}
+                  disabled={saving}
+                  spinnerColor="#064E3B"
+                  replaceContent
                   onPress={handleCalculate}
                   style={[
                     {
@@ -233,7 +268,7 @@ export function MeldCalculatorModal({
                   >
                     CALCULATE
                   </Text>
-                </Pressable>
+                </LoadingTouchable>
 
                 <View
                   style={[
@@ -289,6 +324,8 @@ export function MeldCalculatorModal({
 
           <GradientButton
             title="SAVE"
+            loadingTitle="SAVING..."
+            loading={saving}
             variant="black"
             onPress={handleSave}
             style={{ marginTop: 22, width: 184, borderRadius: 14 }}

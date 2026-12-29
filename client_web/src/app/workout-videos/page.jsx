@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { LoadingButton } from "@/components/LoadingButton";
 import { VideoFormModal } from "@/components/VideoFormModal";
 import { useAppContext } from "@/context/AppContext";
 import { filterVideos } from "@/utils/dashboardUtils";
@@ -45,21 +46,29 @@ export default function WorkoutVideosPage() {
     }));
   }
 
-  function handleSubmit(data) {
-    if (modalState.video) {
-      updateVideo(modalState.video.id, data);
-      showToast(`Updated "${data.title}".`);
-    } else {
-      addVideo(data);
-      showToast(`Uploaded "${data.title}".`);
+  async function handleSubmit(data) {
+    try {
+      if (modalState.video) {
+        await updateVideo(modalState.video.id, data);
+        showToast(`Updated "${data.title}".`);
+      } else {
+        await addVideo(data);
+        showToast(`Uploaded "${data.title}".`);
+      }
+      setModalState((prev) => ({ ...prev, open: false, video: null }));
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Failed to save workout video.");
     }
-    setModalState((prev) => ({ ...prev, open: false, video: null }));
   }
 
-  function handleDelete(videoId) {
-    deleteVideo(videoId);
-    setModalState((prev) => ({ ...prev, open: false, video: null }));
-    showToast("Workout video removed.");
+  async function handleDelete(videoId) {
+    try {
+      await deleteVideo(videoId);
+      setModalState((prev) => ({ ...prev, open: false, video: null }));
+      showToast("Workout video removed.");
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Failed to delete workout video.");
+    }
   }
 
   return (
@@ -78,13 +87,13 @@ export default function WorkoutVideosPage() {
             aria-label="Search workout videos"
             className="h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 text-sm text-[#0B0F19] outline-none focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15 sm:w-[210px]"
           />
-          <button
+          <LoadingButton
             type="button"
             onClick={handleOpenUpload}
             className="h-11 shrink-0 cursor-pointer rounded-lg bg-[#0B3575] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#082A5E]"
           >
             + Upload video
-          </button>
+          </LoadingButton>
         </div>
       </div>
 
@@ -140,13 +149,14 @@ export default function WorkoutVideosPage() {
                       {video.fromWeek}
                     </td>
                     <td className="px-5 py-4">
-                      <button
+                      <LoadingButton
                         type="button"
+                        spinnerSize="xs"
                         onClick={() => handleOpenEdit(video)}
                         className="cursor-pointer font-medium text-[#0B0F19] hover:text-[#0B3575] hover:underline"
                       >
                         Edit
-                      </button>
+                      </LoadingButton>
                     </td>
                   </tr>
                 ))

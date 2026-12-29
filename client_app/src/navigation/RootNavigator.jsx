@@ -1,6 +1,9 @@
 import React from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useAppContext } from "../context/AppContext";
+import { ScreenBackground } from "../components/ScreenBackground";
+import { COLORS } from "../utils/theme";
 
 // Auth & Onboarding (01 - 08)
 import { LoginScreen } from "../screens/auth/LoginScreen";
@@ -27,8 +30,9 @@ import { WorkoutLibraryScreen } from "../screens/workout/WorkoutLibraryScreen";
 import { WorkoutMenuScreen } from "../screens/workout/WorkoutMenuScreen";
 import { WorkoutProgressScreen } from "../screens/workout/WorkoutProgressScreen";
 
-// Profile & MELD (20) + Bottom dock screens
+// Profile, MELD (20) + Bottom dock & Help screens
 import { FindBuddyScreen } from "../screens/common/FindBuddyScreen";
+import { HelpRequestsScreen } from "../screens/common/HelpRequestsScreen";
 import { JournalScreen } from "../screens/common/JournalScreen";
 import { UploadWorkoutScreen } from "../screens/common/UploadWorkoutScreen";
 import { EditProfileScreen } from "../screens/profile/EditProfileScreen";
@@ -36,8 +40,25 @@ import { EditProfileScreen } from "../screens/profile/EditProfileScreen";
 const Stack = createNativeStackNavigator();
 
 export function RootNavigator() {
-  const { isAuthenticated, user } = useAppContext();
-  const hasCompletedOnboarding = Boolean(isAuthenticated && user?.role);
+  const { isBootstrapping, isAuthenticated, needsRoleSelection, user } =
+    useAppContext();
+
+  if (isBootstrapping) {
+    return (
+      <ScreenBackground
+        style={{ alignItems: "center", justifyContent: "center" }}
+      >
+        <ActivityIndicator size="large" color={COLORS.navy} />
+        <Text style={{ marginTop: 12, fontSize: 14, color: COLORS.muted }}>
+          Restoring session...
+        </Text>
+      </ScreenBackground>
+    );
+  }
+
+  const hasCompletedOnboarding = Boolean(
+    isAuthenticated && user?.role && !needsRoleSelection,
+  );
 
   return (
     <Stack.Navigator
@@ -95,6 +116,7 @@ export function RootNavigator() {
           <Stack.Screen name="Journal" component={JournalScreen} />
           <Stack.Screen name="UploadWorkout" component={UploadWorkoutScreen} />
           <Stack.Screen name="FindBuddy" component={FindBuddyScreen} />
+          <Stack.Screen name="HelpRequests" component={HelpRequestsScreen} />
         </>
       )}
     </Stack.Navigator>

@@ -14,7 +14,10 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { GradientButton } from "../../components/GradientButton";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
+import { extractApiErrorMessage } from "../../services/api";
 import {
   CANVAS_GRADIENT,
   CARD_SURFACE,
@@ -29,7 +32,8 @@ import { signUpSchema } from "../../validators/auth.validator";
  * 03-AUTH03 — Sign up (new) screen.
  */
 export function SignUpScreen({ navigation }) {
-  const { startSignUp, loginWithGoogle } = useAppContext();
+  const { registerAccount } = useAppContext();
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const [channel, setChannel] = useState("email");
   const [fullName, setFullName] = useState("");
   const [contact, setContact] = useState("");
@@ -37,8 +41,18 @@ export function SignUpScreen({ navigation }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSignUp() {
+  async function handleSignUp() {
+    setServerError("");
+    if (channel === "phone") {
+      setServerError(
+        "SMS phone registration is not enabled yet. Please register with your email address.",
+      );
+      return;
+    }
+
     const parsed = signUpSchema.safeParse({
       channel,
       fullName,
@@ -60,9 +74,29 @@ export function SignUpScreen({ navigation }) {
       return;
     }
 
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setErrors({
+        password: "Password must contain at least one letter and one number",
+      });
+      return;
+    }
+
     setErrors({});
-    startSignUp(parsed.data);
-    navigation.navigate("VerifyCode");
+    setSubmitting(true);
+    try {
+      await registerAccount({
+        fullName: parsed.data.fullName,
+        email: parsed.data.contact,
+        password: parsed.data.password,
+        role: "RECIPIENT",
+      });
+    } catch (err) {
+      setServerError(
+        extractApiErrorMessage(err, "Could not create account. Please try again."),
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -133,9 +167,14 @@ export function SignUpScreen({ navigation }) {
               Create your account
             </Text>
 
-            <TouchableOpacity
+            <LoadingTouchable
               activeOpacity={0.86}
-              onPress={loginWithGoogle}
+              spinnerColor={COLORS.navy}
+              onPress={() =>
+                setServerError(
+                  "Google OAuth is not configured yet. Please register with your email and password.",
+                )
+              }
               style={{
                 marginTop: 18,
                 height: 50,
@@ -150,7 +189,7 @@ export function SignUpScreen({ navigation }) {
               <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.ink }}>
                 Continue with Google
               </Text>
-            </TouchableOpacity>
+            </LoadingTouchable>
 
             <View style={{ marginTop: 14, flexDirection: "row", gap: 12 }}>
               {[
@@ -405,9 +444,29 @@ export function SignUpScreen({ navigation }) {
               </Text>
             ) : null}
 
+            {serverError ? (
+              <View
+                style={{
+                  marginTop: 12,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: "#FECACA",
+                  backgroundColor: "#FEF2F2",
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text style={{ fontSize: 12.5, color: "#B91C1C", textAlign: "center" }}>
+                  {serverError}
+                </Text>
+              </View>
+            ) : null}
+
             <GradientButton
               title="Sign up"
+              loadingTitle="Creating account..."
               variant="black"
+              loading={submitting}
               onPress={handleSignUp}
               style={{ marginTop: 18 }}
             />
@@ -423,7 +482,15 @@ export function SignUpScreen({ navigation }) {
               <Text style={{ fontSize: 15, color: COLORS.ink }}>
                 Have an account?{" "}
               </Text>
-              <Pressable onPress={() => navigation.navigate("Login")}>
+              <LoadingTouchable
+                spinnerColor={COLORS.link}
+                loading={navigatingKey === "Login"}
+                onPress={() =>
+                  navigateWithLoading("Login", () =>
+                    navigation.navigate("Login"),
+                  )
+                }
+              >
                 <Text
                   style={{
                     fontSize: 15,
@@ -434,7 +501,7 @@ export function SignUpScreen({ navigation }) {
                 >
                   Log in
                 </Text>
-              </Pressable>
+              </LoadingTouchable>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Modal } from "@/components/Modal";
 import { FOOD_UNITS, foodItemSchema } from "@/validators/food.validator";
 
@@ -30,6 +31,16 @@ export function FoodFormModal({
   });
   const [errors, setErrors] = useState({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   function updateField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -38,8 +49,9 @@ export function FoodFormModal({
     }
   }
 
-  function handleFormSubmit(event) {
+  async function handleFormSubmit(event) {
     event.preventDefault();
+    if (submitting || deleting) return;
     const parsed = foodItemSchema.safeParse(form);
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -57,7 +69,29 @@ export function FoodFormModal({
     }
 
     setErrors({});
-    onSubmit(parsed.data);
+    setSubmitting(true);
+    try {
+      await onSubmit(parsed.data);
+    } finally {
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(initialFood.id);
+      if (isMountedRef.current) {
+        setConfirmOpen(false);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setDeleting(false);
+      }
+    }
   }
 
   const inputClass =
@@ -70,6 +104,7 @@ export function FoodFormModal({
         title={isEditing ? "Edit food" : "Add food"}
         subtitle="All fields are required. Enter the values for one serving unit."
         onClose={onClose}
+        preventClose={submitting || deleting}
         maxWidthClass="max-w-[780px]"
       >
         <form onSubmit={handleFormSubmit} noValidate>
@@ -164,7 +199,8 @@ export function FoodFormModal({
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(true)}
-                  className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                  disabled={submitting || deleting}
+                  className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Delete food
                 </button>
@@ -175,16 +211,20 @@ export function FoodFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+                disabled={submitting || deleting}
+                className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button
+              <LoadingButton
                 type="submit"
+                loading={submitting}
+                disabled={deleting}
+                loadingText={isEditing ? "Saving..." : "Submitting..."}
                 className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#082A5E]"
               >
                 {isEditing ? "Save changes" : "Submit food"}
-              </button>
+              </LoadingButton>
             </div>
           </div>
         </form>
@@ -195,11 +235,10 @@ export function FoodFormModal({
         title="Delete food item"
         message={`Are you sure you want to remove "${initialFood?.name}" from the food library?`}
         confirmLabel="Delete"
+        loading={deleting}
+        loadingLabel="Deleting..."
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={() => {
-          setConfirmOpen(false);
-          onDelete(initialFood.id);
-        }}
+        onConfirm={handleConfirmDelete}
       />
     </>
   );

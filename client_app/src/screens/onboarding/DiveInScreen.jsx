@@ -4,12 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { COLORS } from "../../utils/theme";
 
 /**
  * 08-ONB03 — Dive in (updated) hub screen.
  */
 export function DiveInScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
+
   return (
     <ScreenBackground edges={["top"]}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
@@ -44,13 +47,25 @@ export function DiveInScreen({ navigation }) {
           <GradientButton
             title="Workout buddy"
             variant="navySolid"
-            onPress={() => navigation.navigate("WorkoutMenu")}
+            loading={navigatingKey === "WorkoutMenu"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "WorkoutMenu")}
+            onPress={() =>
+              navigateWithLoading("WorkoutMenu", () =>
+                navigation.navigate("WorkoutMenu"),
+              )
+            }
           />
 
           <GradientButton
             title="Diet tracker"
             variant="navySolid"
-            onPress={() => navigation.navigate("DietMenu")}
+            loading={navigatingKey === "DietMenu"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "DietMenu")}
+            onPress={() =>
+              navigateWithLoading("DietMenu", () =>
+                navigation.navigate("DietMenu"),
+              )
+            }
           />
 
           <GradientButton

@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { appendActivityLog } from "../utils/audit.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import {
   hashToken,
@@ -60,6 +61,7 @@ export async function registerUser(input, meta = {}) {
         passwordHash,
         role: input.role,
         status: "ACTIVE",
+        roleSelectedAt: null,
         lastLoginAt: new Date(),
         profile: {
           create: {
@@ -221,4 +223,98 @@ export async function logoutAllSessions(userId) {
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+}
+
+export async function registerStaffUser(input, meta = {}) {
+  const inviteSetting = await prisma.appSetting.findUnique({
+    where: { key: "staff_invite_codes" },
+    select: { value: true },
+  });
+
+  const validCodes = Array.isArray(inviteSetting?.value)
+    ? inviteSetting.value.map((c) => String(c).trim().toUpperCase())
+    : [];
+
+  if (!validCodes.includes(input.inviteCode.trim().toUpperCase())) {
+    throw new AppError(403, "Invalid staff invite code");
+  }
+
+  const existingUser = await prisma.user.findUnique({
+    where: { email: input.email },
+    select: { id: true },
+  });
+
+  if (existingUser) {
+    throw new AppError(409, "An account with this email already exists");
+  }
+
+  const parts = input.fullName.trim().split(/\s+/);
+  const firstName = parts[0] || input.fullName.trim();
+  const lastName = parts.slice(1).join(" ") || "Staff";
+
+  const passwordHash = await hashPassword(input.password);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        email: input.email,
+        passwordHash,
+        role: "STAFF",
+        status: "ACTIVE",
+        roleSelectedAt: new Date(),
+        lastLoginAt: new Date(),
+        profile: {
+          create: {
+            firstName,
+            lastName,
+            displayName: input.fullName.trim(),
+          },
+        },
+        settings: {
+          create: {},
+        },
+      },
+      select: SAFE_USER_SELECT,
+    });
+
+    const tokens = await issueSessionTokens(tx, user, meta);
+    return { user, tokens };
+  });
+
+  await appendActivityLog(
+    input.fullName.trim(),
+    "Registered staff account using invite code",
+    result.user.id,
+  );
+
+  return {
+    user: formatSafeUser(result.user),
+    accessToken: result.tokens.accessToken,
+    refreshToken: result.tokens.refreshToken,
+    refreshTokenExpiresAt: result.tokens.refreshTokenExpiresAt,
+  };
+}
+
+export async function changePassword(userId, { currentPassword, newPassword }) {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, passwordHash: true, status: true },
+  });
+
+  if (!account) {
+    throw new AppError(404, "Account not found");
+  }
+
+  const matches = await verifyPassword(account.passwordHash, currentPassword);
+  if (!matches) {
+    throw new AppError(401, "Current password is incorrect");
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash },
+  });
+
+  return { updated: true };
 }

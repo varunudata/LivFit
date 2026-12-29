@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { GradientButton } from "../../components/GradientButton";
@@ -15,16 +15,39 @@ export function JournalScreen({ navigation }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const isMountedRef = useRef(true);
 
-  function handleAdd() {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleAdd() {
+    if (submitting) return;
     if (!title.trim() || !body.trim()) {
       setError("Please enter both a title and a note.");
       return;
     }
     setError("");
-    addJournalEntry({ title, body });
-    setTitle("");
-    setBody("");
+    setSubmitting(true);
+    try {
+      await addJournalEntry({ title, body });
+      if (isMountedRef.current) {
+        setTitle("");
+        setBody("");
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setError("Could not save note. Please try again.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
+    }
   }
 
   return (
@@ -109,6 +132,8 @@ export function JournalScreen({ navigation }) {
           ) : null}
           <GradientButton
             title="Save entry"
+            loadingTitle="Saving..."
+            loading={submitting}
             variant="black"
             onPress={handleAdd}
             style={{ marginTop: 14 }}

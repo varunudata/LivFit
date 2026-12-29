@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { LoadingButton, LoadingLink, Spinner } from "@/components/LoadingButton";
 import { useAppContext } from "@/context/AppContext";
 
 /**
@@ -19,22 +19,50 @@ function MessagesContent() {
 
   const [selectedId, setSelectedId] = useState(initialThreadId);
   const [replyText, setReplyText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [markingReadId, setMarkingReadId] = useState(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const activeThread =
     threads.find((t) => t.id === selectedId) || threads[0] || null;
 
-  function handleSelectThread(thread) {
+  async function handleSelectThread(thread) {
     setSelectedId(thread.id);
     if (thread.unread) {
-      markThreadRead(thread.id);
+      setMarkingReadId(thread.id);
+      try {
+        await markThreadRead(thread.id);
+      } catch {
+        // Ignore transient read-receipt error
+      } finally {
+        if (isMountedRef.current) {
+          setMarkingReadId((prev) => (prev === thread.id ? null : prev));
+        }
+      }
     }
   }
 
-  function handleSend(event) {
+  async function handleSend(event) {
     event.preventDefault();
-    if (!activeThread || !replyText.trim()) return;
-    sendMessage(activeThread.id, replyText);
-    setReplyText("");
+    if (!activeThread || !replyText.trim() || sending) return;
+    setSending(true);
+    try {
+      await sendMessage(activeThread.id, replyText);
+      if (isMountedRef.current) {
+        setReplyText("");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSending(false);
+      }
+    }
   }
 
   return (
@@ -61,10 +89,12 @@ function MessagesContent() {
                           : "hover:bg-[#F5F8FD]"
                       }`}
                     >
-                      <p className="text-sm font-bold text-[#0B0F19]">
-                        {thread.userName}
-                        {thread.unread ? (
-                          <span className="ml-1 font-bold text-[#0B3575]">
+                      <p className="flex items-center gap-1.5 text-sm font-bold text-[#0B0F19]">
+                        <span>{thread.userName}</span>
+                        {markingReadId === thread.id ? (
+                          <Spinner size="xs" className="text-[#0B3575]" />
+                        ) : thread.unread ? (
+                          <span className="font-bold text-[#0B3575]">
                             (new)
                           </span>
                         ) : null}
@@ -89,12 +119,12 @@ function MessagesContent() {
                   {activeThread.userName}
                 </span>
                 <span className="text-[#6B7280]">·</span>
-                <Link
+                <LoadingLink
                   href={`/users/${activeThread.userId}`}
                   className="font-medium text-[#1D4ED8] hover:underline"
                 >
                   Open profile
-                </Link>
+                </LoadingLink>
               </div>
 
               <div className="flex-1 space-y-3 overflow-y-auto py-4">
@@ -139,12 +169,15 @@ function MessagesContent() {
                   aria-label="Write a reply"
                   className="h-11 flex-1 rounded-lg border border-[#374151] bg-white px-3.5 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15"
                 />
-                <button
+                <LoadingButton
                   type="submit"
+                  loading={sending}
+                  loadingText="Sending..."
+                  disabled={!replyText.trim()}
                   className="h-11 cursor-pointer rounded-lg bg-[#05070F] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#141926]"
                 >
                   Send
-                </button>
+                </LoadingButton>
               </form>
             </>
           ) : (

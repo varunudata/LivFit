@@ -7,6 +7,8 @@ export const SAFE_PROFILE_SELECT = {
   dateOfBirth: true,
   avatarUrl: true,
   preferredLanguage: true,
+  surgeryWeek: true,
+  meldAtSetup: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -17,6 +19,7 @@ export const SAFE_SETTINGS_SELECT = {
   pushNotifications: true,
   measurementSystem: true,
   timezone: true,
+  preferences: true,
   updatedAt: true,
 };
 
@@ -25,6 +28,7 @@ export const SAFE_USER_SELECT = {
   email: true,
   role: true,
   status: true,
+  roleSelectedAt: true,
   lastLoginAt: true,
   createdAt: true,
   updatedAt: true,
@@ -37,6 +41,7 @@ export const AUTH_USER_SELECT = {
   email: true,
   role: true,
   status: true,
+  roleSelectedAt: true,
 };
 
 export function formatSafeUser(user) {
@@ -49,6 +54,7 @@ export function formatSafeUser(user) {
     email: user.email,
     role: user.role,
     status: user.status,
+    roleSelectedAt: user.roleSelectedAt ?? null,
     lastLoginAt: user.lastLoginAt ?? null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
@@ -62,6 +68,8 @@ export function formatSafeUser(user) {
           dateOfBirth: user.profile.dateOfBirth ?? null,
           avatarUrl: user.profile.avatarUrl ?? null,
           preferredLanguage: user.profile.preferredLanguage,
+          surgeryWeek: user.profile.surgeryWeek ?? null,
+          meldAtSetup: user.profile.meldAtSetup ?? null,
           createdAt: user.profile.createdAt,
           updatedAt: user.profile.updatedAt,
         }
@@ -73,6 +81,7 @@ export function formatSafeUser(user) {
           pushNotifications: user.settings.pushNotifications,
           measurementSystem: user.settings.measurementSystem,
           timezone: user.settings.timezone,
+          preferences: user.settings.preferences ?? null,
           updatedAt: user.settings.updatedAt,
         }
       : null,

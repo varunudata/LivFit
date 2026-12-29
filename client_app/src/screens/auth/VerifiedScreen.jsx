@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
@@ -10,9 +10,28 @@ import { COLORS } from "../../utils/theme";
  */
 export function VerifiedScreen() {
   const { completeVerification } = useAppContext();
+  const [continuing, setContinuing] = useState(false);
+  const isMountedRef = useRef(true);
 
-  function handleContinue() {
-    completeVerification();
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleContinue() {
+    if (continuing) return;
+    setContinuing(true);
+    try {
+      if (typeof completeVerification === "function") {
+        await completeVerification();
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setContinuing(false);
+      }
+    }
   }
 
   return (
@@ -49,6 +68,8 @@ export function VerifiedScreen() {
 
         <GradientButton
           title="Continue"
+          loadingTitle="Continuing..."
+          loading={continuing}
           variant="black"
           onPress={handleContinue}
           style={{ marginTop: 28, width: "100%" }}

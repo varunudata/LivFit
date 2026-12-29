@@ -1,18 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
+import { LoadingButton, LoadingLink } from "@/components/LoadingButton";
 import { useAppContext } from "@/context/AppContext";
+import { extractApiErrorMessage } from "@/lib/api";
 import { signUpSchema } from "@/validators/auth.validator";
 
 /**
- * WEB02 — Create staff account screen.
+ * WEB02 — Create staff account wired to POST /api/auth/register-staff.
  */
 export default function SignUpPage() {
   const router = useRouter();
-  const { startSignUp } = useAppContext();
+  const { registerStaff } = useAppContext();
 
   const [form, setForm] = useState({
     fullName: "",
@@ -22,16 +23,21 @@ export default function SignUpPage() {
     confirmPassword: "",
   });
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function updateField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) {
       setErrors((prev) => ({ ...prev, [key]: undefined }));
     }
+    if (serverError) setServerError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setServerError("");
+
     const parsed = signUpSchema.safeParse(form);
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -46,8 +52,20 @@ export default function SignUpPage() {
     }
 
     setErrors({});
-    startSignUp(parsed.data);
-    router.push("/verify-email");
+    setSubmitting(true);
+    try {
+      await registerStaff({
+        fullName: parsed.data.fullName,
+        email: parsed.data.email,
+        inviteCode: parsed.data.inviteCode,
+        password: parsed.data.password,
+      });
+      router.push("/overview");
+    } catch (err) {
+      setServerError(extractApiErrorMessage(err, "Could not create staff account"));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const inputClass =
@@ -58,6 +76,15 @@ export default function SignUpPage() {
       <h2 className="text-[28px] font-bold tracking-tight text-[#0B0F19]">
         Create staff account
       </h2>
+
+      {serverError ? (
+        <div
+          role="alert"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {serverError}
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
@@ -138,7 +165,7 @@ export default function SignUpPage() {
             type="password"
             value={form.password}
             onChange={(e) => updateField("password", e.target.value)}
-            placeholder="At least 8 characters"
+            placeholder="At least 8 chars with letter and number"
             className={inputClass}
           />
           {errors.password ? (
@@ -170,21 +197,23 @@ export default function SignUpPage() {
           ) : null}
         </div>
 
-        <button
+        <LoadingButton
           type="submit"
+          loading={submitting}
+          loadingText="Creating account..."
           className="mt-2 h-11 w-full cursor-pointer rounded-lg bg-[#05070F] text-sm font-semibold text-white transition-colors hover:bg-[#141926]"
         >
           Sign up
-        </button>
+        </LoadingButton>
       </form>
 
       <p className="mt-5 text-sm">
-        <Link
+        <LoadingLink
           href="/login"
           className="font-medium text-[#1D4ED8] hover:underline"
         >
           Have an account? Log in
-        </Link>
+        </LoadingLink>
       </p>
     </AuthSplitLayout>
   );

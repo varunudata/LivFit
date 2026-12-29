@@ -6,6 +6,7 @@ import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { getRoleLabel } from "../../utils/roleAccess";
 import { CARD_SURFACE, COLORS, SHADOWS } from "../../utils/theme";
 
@@ -13,6 +14,7 @@ import { CARD_SURFACE, COLORS, SHADOWS } from "../../utils/theme";
  * Placeholder peer-matching screen linked from the persistent BottomNavBar ("Find a buddy").
  */
 export function FindBuddyScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const { user } = useAppContext();
 
   return (
@@ -76,8 +78,14 @@ export function FindBuddyScreen({ navigation }) {
           </Text>
           <GradientButton
             title="Go to Workout Buddy"
+            loadingTitle="Opening..."
+            loading={navigatingKey === "WorkoutMenu"}
             variant="navySolid"
-            onPress={() => navigation.navigate("WorkoutMenu")}
+            onPress={() =>
+              navigateWithLoading("WorkoutMenu", () =>
+                navigation.navigate("WorkoutMenu"),
+              )
+            }
             style={{ marginTop: 22, width: "100%" }}
           />
         </View>

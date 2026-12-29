@@ -5,12 +5,14 @@ import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { CARD_SURFACE, COLORS, SHADOWS } from "../../utils/theme";
 
 /**
  * Interactive pre-workout safety checklist linked from 14-WB01.
  */
 export function WorkoutChecklistScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const { checklist, toggleChecklistItem } = useAppContext();
   const completedCount = checklist.filter((c) => c.checked).length;
 
@@ -91,8 +93,14 @@ export function WorkoutChecklistScreen({ navigation }) {
 
         <GradientButton
           title="Start Workout"
+          loadingTitle="Opening..."
+          loading={navigatingKey === "WorkoutLibrary"}
           variant="navySolid"
-          onPress={() => navigation.navigate("WorkoutLibrary")}
+          onPress={() =>
+            navigateWithLoading("WorkoutLibrary", () =>
+              navigation.navigate("WorkoutLibrary"),
+            )
+          }
           style={{ marginTop: 24 }}
         />
       </ScrollView>

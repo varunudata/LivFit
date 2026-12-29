@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Image, Modal, Pressable, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,12 +20,24 @@ export function WorkoutVideoModal({
   const [isPlaying, setIsPlaying] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!visible) {
       setIsPlaying(false);
       setElapsedSeconds(0);
       setShowCelebration(false);
+      setSaving(false);
+      setSaveError("");
     }
   }, [visible, video?.id]);
 
@@ -43,11 +55,24 @@ export function WorkoutVideoModal({
   const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const secs = String(elapsedSeconds % 60).padStart(2, "0");
 
-  function handleDonePress() {
+  async function handleDonePress() {
     setIsPlaying(false);
-    if (!showCelebration) {
-      onMarkDone(video);
-      setShowCelebration(true);
+    if (showCelebration || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await onMarkDone(video);
+      if (isMountedRef.current) {
+        setShowCelebration(true);
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setSaveError("Could not log workout. Please try again.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
     }
   }
 
@@ -184,6 +209,20 @@ export function WorkoutVideoModal({
               {video.description}
             </Text>
 
+            {saveError ? (
+              <Text
+                style={{
+                  marginTop: 10,
+                  textAlign: "center",
+                  fontSize: 12.5,
+                  fontWeight: "600",
+                  color: "#B91C1C",
+                }}
+              >
+                {saveError}
+              </Text>
+            ) : null}
+
             <View
               style={{
                 marginTop: 20,
@@ -194,6 +233,8 @@ export function WorkoutVideoModal({
             >
               <GradientButton
                 title={showCelebration ? "LOGGED ✓" : "DONE"}
+                loadingTitle="LOGGING..."
+                loading={saving}
                 variant="yellow"
                 onPress={handleDonePress}
                 style={{ width: 228 }}

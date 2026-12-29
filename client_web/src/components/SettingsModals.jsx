@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Modal } from "@/components/Modal";
 import {
   dailyTargetsSchema,
@@ -22,13 +23,25 @@ export function MyProfileModal({
   const [form, setForm] = useState({
     fullName: profile.fullName,
     email: profile.email,
+    currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const isMountedRef = useRef(true);
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (saving || loggingOut) return;
     const parsed = profileSettingsSchema.safeParse(form);
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -41,7 +54,26 @@ export function MyProfileModal({
       return;
     }
     setErrors({});
-    onSave(parsed.data);
+    setSaving(true);
+    try {
+      await onSave(parsed.data);
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
+    }
+  }
+
+  async function handleLogoutClick() {
+    if (saving || loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await onLogout();
+    } finally {
+      if (isMountedRef.current) {
+        setLoggingOut(false);
+      }
+    }
   }
 
   return (
@@ -50,6 +82,7 @@ export function MyProfileModal({
       title="My profile"
       subtitle="Update your name, email, or password."
       onClose={onClose}
+      preventClose={saving || loggingOut}
       maxWidthClass="max-w-[560px]"
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -96,6 +129,23 @@ export function MyProfileModal({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="profile-curr-pw"
+              className="block text-sm font-medium text-[#0B0F19]"
+            >
+              Current password (required only if changing password)
+            </label>
+            <input
+              id="profile-curr-pw"
+              type="password"
+              value={form.currentPassword}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, currentPassword: e.target.value }))
+              }
+              className={inputClass}
+            />
+          </div>
           <div>
             <label
               htmlFor="profile-new-pw"
@@ -144,27 +194,35 @@ export function MyProfileModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-          <button
+          <LoadingButton
             type="button"
-            onClick={onLogout}
+            spinnerSize="xs"
+            loading={loggingOut}
+            disabled={saving}
+            loadingText="Logging out..."
+            onClick={handleLogoutClick}
             className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
           >
             Log out
-          </button>
+          </LoadingButton>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+              disabled={saving || loggingOut}
+              className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
-            <button
+            <LoadingButton
               type="submit"
+              loading={saving}
+              disabled={loggingOut}
+              loadingText="Saving..."
               className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
             >
               Save profile
-            </button>
+            </LoadingButton>
           </div>
         </div>
       </form>
@@ -186,9 +244,20 @@ export function StaffRolesModal({
   });
   const [errors, setErrors] = useState({});
   const [pendingRemove, setPendingRemove] = useState(null);
+  const [inviting, setInviting] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const isMountedRef = useRef(true);
 
-  function handleInvite(e) {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleInvite(e) {
     e.preventDefault();
+    if (inviting) return;
     const parsed = inviteStaffSchema.safeParse(form);
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -199,8 +268,32 @@ export function StaffRolesModal({
       return;
     }
     setErrors({});
-    onInvite(parsed.data);
-    setForm({ fullName: "", email: "", role: "Doctor" });
+    setInviting(true);
+    try {
+      await onInvite(parsed.data);
+      if (isMountedRef.current) {
+        setForm({ fullName: "", email: "", role: "Doctor" });
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setInviting(false);
+      }
+    }
+  }
+
+  async function handleConfirmRemove() {
+    if (!pendingRemove || removing) return;
+    setRemoving(true);
+    try {
+      await onRemove(pendingRemove.id);
+      if (isMountedRef.current) {
+        setPendingRemove(null);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setRemoving(false);
+      }
+    }
   }
 
   return (
@@ -247,7 +340,7 @@ export function StaffRolesModal({
                     </span>
                   </td>
                   <td className="py-2.5 text-right">
-                    {m.id === "st-1" ? (
+                    {m.email === "admin@livfitcare.org" ? (
                       <span className="text-xs text-[#6B7280]">Owner</span>
                     ) : (
                       <button
@@ -310,12 +403,15 @@ export function StaffRolesModal({
                 <option value="Nutritionist">Nutritionist</option>
                 <option value="Admin">Admin</option>
               </select>
-              <button
+              <LoadingButton
                 type="submit"
+                spinnerSize="xs"
+                loading={inviting}
+                loadingText="Inviting..."
                 className="cursor-pointer rounded-lg bg-[#0B3575] px-4 text-sm font-semibold text-white hover:bg-[#082A5E]"
               >
                 Invite
-              </button>
+              </LoadingButton>
             </div>
           </div>
         </form>
@@ -326,11 +422,10 @@ export function StaffRolesModal({
         title="Remove staff member"
         message={`Remove ${pendingRemove?.fullName} (${pendingRemove?.role}) from LIVfit Care?`}
         confirmLabel="Remove"
+        loading={removing}
+        loadingLabel="Removing..."
         onCancel={() => setPendingRemove(null)}
-        onConfirm={() => {
-          onRemove(pendingRemove.id);
-          setPendingRemove(null);
-        }}
+        onConfirm={handleConfirmRemove}
       />
     </>
   );
@@ -346,9 +441,19 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
     fluid: String(targets.fluid),
   });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const isMountedRef = useRef(true);
 
-  function handleSubmit(e) {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     const parsed = dailyTargetsSchema.safeParse(form);
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -363,7 +468,14 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
       return;
     }
     setErrors({});
-    onSave(parsed.data);
+    setSaving(true);
+    try {
+      await onSave(parsed.data);
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
+    }
   }
 
   return (
@@ -372,6 +484,7 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
       title="Daily targets"
       subtitle="Default daily nutrition limits used across LIVfit Care."
       onClose={onClose}
+      preventClose={saving}
       maxWidthClass="max-w-[640px]"
     >
       <form onSubmit={handleSubmit} noValidate>
@@ -414,16 +527,19 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+            disabled={saving}
+            className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
-          <button
+          <LoadingButton
             type="submit"
+            loading={saving}
+            loadingText="Saving..."
             className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
           >
             Save targets
-          </button>
+          </LoadingButton>
         </div>
       </form>
     </Modal>
@@ -432,6 +548,27 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
 
 export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
   const [draft, setDraft] = useState(prefs);
+  const [saving, setSaving] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleSavePrefs() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave(draft);
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
+    }
+  }
 
   const items = [
     {
@@ -462,6 +599,7 @@ export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
       title="Notifications"
       subtitle="Control email and in-app alerts."
       onClose={onClose}
+      preventClose={saving}
       maxWidthClass="max-w-[560px]"
     >
       <div className="space-y-3">
@@ -492,17 +630,20 @@ export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
         <button
           type="button"
           onClick={onClose}
-          className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+          disabled={saving}
+          className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB] disabled:cursor-not-allowed disabled:opacity-50"
         >
           Cancel
         </button>
-        <button
+        <LoadingButton
           type="button"
-          onClick={() => onSave(draft)}
+          loading={saving}
+          loadingText="Saving..."
+          onClick={handleSavePrefs}
           className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
         >
           Save preferences
-        </button>
+        </LoadingButton>
       </div>
     </Modal>
   );

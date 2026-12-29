@@ -25,7 +25,9 @@ enum UserStatus {
 
 enum MealType {
   BREAKFAST
+  MORNING_SNACK
   LUNCH
+  EVENING_SNACK
   DINNER
   SNACK
 }
@@ -67,11 +69,12 @@ model User {
   id           String     @id @default(uuid()) @db.Uuid
   email        String     @unique
   passwordHash String     @map("password_hash")
-  role         Role       @default(RECIPIENT)
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?  @map("last_login_at")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  role           Role       @default(RECIPIENT)
+  status         UserStatus @default(ACTIVE)
+  roleSelectedAt DateTime?  @map("role_selected_at")
+  lastLoginAt    DateTime?  @map("last_login_at")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
 
   profile                 UserProfile?
   settings                UserSetting?
@@ -89,6 +92,8 @@ model User {
   assignedHelpRequests    HelpRequest[]        @relation("AssignedHelpRequests")
   helpRequestMessages     HelpRequestMessage[]
   updatedAppSettings      AppSetting[]         @relation("UpdatedAppSettings")
+  adminRoleChanges        RoleChangeAudit[]    @relation("RoleChangeAdmin")
+  targetRoleChanges       RoleChangeAudit[]    @relation("RoleChangeTarget")
 
   @@index([role])
   @@index([status])
@@ -105,6 +110,8 @@ model UserProfile {
   dateOfBirth       DateTime? @map("date_of_birth") @db.Date
   avatarUrl         String?   @map("avatar_url")
   preferredLanguage String    @default("en") @map("preferred_language")
+  surgeryWeek       Int?      @map("surgery_week")
+  meldAtSetup       Int?      @map("meld_at_setup")
   notes             String?
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
@@ -151,6 +158,23 @@ model CareAssignment {
   @@map("care_assignments")
 }
 
+model RoleChangeAudit {
+  id           String   @id @default(uuid()) @db.Uuid
+  adminId      String   @map("admin_id") @db.Uuid
+  targetUserId String   @map("target_user_id") @db.Uuid
+  oldRole      Role     @map("old_role")
+  newRole      Role     @map("new_role")
+  reason       String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  admin      User @relation("RoleChangeAdmin", fields: [adminId], references: [id], onDelete: Cascade)
+  targetUser User @relation("RoleChangeTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId, createdAt])
+  @@index([adminId, createdAt])
+  @@map("role_change_audits")
+}
+
 // ============================================================
 // Food Library & Diet Tracking (for subsequent phases)
 // ============================================================
@@ -167,6 +191,8 @@ model FoodItem {
   fatGrams     Decimal?  @map("fat_grams") @db.Decimal(10, 2)
   fiberGrams   Decimal?  @map("fiber_grams") @db.Decimal(10, 2)
   sodiumMg     Decimal?  @map("sodium_mg") @db.Decimal(10, 2)
+  saltGrams    Decimal?  @map("salt_grams") @db.Decimal(10, 2)
+  fluidMl      Decimal?  @map("fluid_ml") @db.Decimal(10, 2)
   isActive     Boolean   @default(true) @map("is_active")
   createdById  String?   @map("created_by_id") @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -208,6 +234,8 @@ model DietLogItem {
   proteinGrams Decimal? @map("protein_grams") @db.Decimal(10, 2)
   carbsGrams   Decimal? @map("carbs_grams") @db.Decimal(10, 2)
   fatGrams     Decimal? @map("fat_grams") @db.Decimal(10, 2)
+  saltGrams    Decimal? @map("salt_grams") @db.Decimal(10, 2)
+  fluidMl      Decimal? @map("fluid_ml") @db.Decimal(10, 2)
   createdAt    DateTime @default(now()) @map("created_at")
 
   dietLog  DietLog   @relation(fields: [dietLogId], references: [id], onDelete: Cascade)
@@ -230,8 +258,12 @@ model WorkoutVideo {
   durationSeconds Int?     @map("duration_seconds")
   videoUrl        String?  @map("video_url")
   thumbnailUrl    String?  @map("thumbnail_url")
-  difficultyLevel String?  @map("difficulty_level")
-  isPublished     Boolean  @default(false) @map("is_published")
+  difficultyLevel   String?  @map("difficulty_level")
+  suitableFromWeek  Int?     @map("suitable_from_week")
+  estimatedCalories Int?     @map("estimated_calories")
+  exercisesCount    Int?     @map("exercises_count")
+  setsCount         Int?     @map("sets_count")
+  isPublished       Boolean  @default(false) @map("is_published")
   createdById     String?  @map("created_by_id") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -251,6 +283,12 @@ model WorkoutSession {
   title           String
   performedAt     DateTime @map("performed_at")
   durationMinutes Int?     @map("duration_minutes")
+  category        String?
+  intensity       String?
+  caloriesBurned  Int?     @map("calories_burned")
+  exercisesCount  Int?     @map("exercises_count")
+  setsCount       Int?     @map("sets_count")
+  completed       Boolean  @default(true)
   notes           String?
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -323,6 +361,7 @@ model HelpRequest {
   status       HelpRequestStatus   @default(OPEN)
   priority     HelpRequestPriority @default(MEDIUM)
   resolvedAt   DateTime?           @map("resolved_at")
+  staffReadAt  DateTime?           @map("staff_read_at")
   createdAt    DateTime            @default(now()) @map("created_at")
   updatedAt    DateTime            @updatedAt @map("updated_at")
 

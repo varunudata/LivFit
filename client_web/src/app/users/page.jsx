@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { LoadingLink } from "@/components/LoadingButton";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { useAppContext } from "@/context/AppContext";
 import { filterAndSortUsers } from "@/utils/dashboardUtils";
@@ -11,7 +11,7 @@ import { filterAndSortUsers } from "@/utils/dashboardUtils";
  * WEB05 (Users all), WEB06 (Users donors), WEB07 (Users recipients).
  */
 export default function UsersPage() {
-  const { users } = useAppContext();
+  const { users, isLoadingData } = useAppContext();
 
   const [roleFilter, setRoleFilter] = useState("All");
   const [search, setSearch] = useState("");
@@ -58,6 +58,7 @@ export default function UsersPage() {
           options={["All", "Donors", "Recipients"]}
           activeValue={roleFilter}
           onChange={setRoleFilter}
+          loading={isLoadingData}
           ariaLabel="Filter users by role"
         />
 
@@ -113,12 +114,12 @@ export default function UsersPage() {
                     className="border-b border-[#EDF1F7] last:border-b-0 hover:bg-[#F8FAFD]"
                   >
                     <td className="px-5 py-4">
-                      <Link
+                      <LoadingLink
                         href={`/users/${user.id}`}
                         className="font-semibold text-[#0B3575] hover:underline"
                       >
                         {user.name}
-                      </Link>
+                      </LoadingLink>
                     </td>
                     <td className="px-5 py-4 text-[#0B0F19]">{user.type}</td>
                     <td className="px-5 py-4 text-[#0B0F19]">

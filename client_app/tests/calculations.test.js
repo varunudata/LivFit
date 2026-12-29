@@ -19,6 +19,7 @@ import {
   canAccessMeldCalculator,
   getDefaultNutritionTargets,
   getRoleLabel,
+  needsInitialRoleSelection,
   ROLES,
 } from "../src/utils/roleAccess.js";
 import {
@@ -121,5 +122,28 @@ describe("Donor vs Recipient role access rules", () => {
     const donorTargets = getDefaultNutritionTargets(ROLES.DONOR);
     const recipientTargets = getDefaultNutritionTargets(ROLES.RECIPIENT);
     assert.notEqual(donorTargets.calories, recipientTargets.calories);
+  });
+
+  it("derives initial role selection from persisted roleSelectedAt", () => {
+    assert.equal(needsInitialRoleSelection(null), false);
+    assert.equal(
+      needsInitialRoleSelection({ role: ROLES.RECIPIENT, roleSelectedAt: null }),
+      true,
+    );
+    assert.equal(
+      needsInitialRoleSelection({ role: ROLES.DONOR, roleSelectedAt: undefined }),
+      true,
+    );
+    assert.equal(
+      needsInitialRoleSelection({
+        role: ROLES.DONOR,
+        roleSelectedAt: "2026-12-29T18:00:00.000Z",
+      }),
+      false,
+    );
+    assert.equal(
+      needsInitialRoleSelection({ role: "STAFF", roleSelectedAt: null }),
+      false,
+    );
   });
 });

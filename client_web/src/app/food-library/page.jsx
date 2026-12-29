@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { FoodFormModal } from "@/components/FoodFormModal";
+import { LoadingButton } from "@/components/LoadingButton";
 import { useAppContext } from "@/context/AppContext";
 import { filterFoods } from "@/utils/dashboardUtils";
 
@@ -45,21 +46,29 @@ export default function FoodLibraryPage() {
     }));
   }
 
-  function handleSubmit(data) {
-    if (modalState.food) {
-      updateFood(modalState.food.id, data);
-      showToast(`Updated "${data.name}".`);
-    } else {
-      addFood(data);
-      showToast(`Added "${data.name}" to the food library.`);
+  async function handleSubmit(data) {
+    try {
+      if (modalState.food) {
+        await updateFood(modalState.food.id, data);
+        showToast(`Updated "${data.name}".`);
+      } else {
+        await addFood(data);
+        showToast(`Added "${data.name}" to the food library.`);
+      }
+      setModalState((prev) => ({ ...prev, open: false, food: null }));
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Failed to save food item.");
     }
-    setModalState((prev) => ({ ...prev, open: false, food: null }));
   }
 
-  function handleDelete(foodId) {
-    deleteFood(foodId);
-    setModalState((prev) => ({ ...prev, open: false, food: null }));
-    showToast("Food item removed.");
+  async function handleDelete(foodId) {
+    try {
+      await deleteFood(foodId);
+      setModalState((prev) => ({ ...prev, open: false, food: null }));
+      showToast("Food item removed.");
+    } catch (err) {
+      showToast(err?.response?.data?.message || "Failed to delete food item.");
+    }
   }
 
   return (
@@ -74,13 +83,13 @@ export default function FoodLibraryPage() {
           className="h-11 w-full rounded-lg border border-[#374151] bg-white px-3.5 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15 sm:w-[260px]"
         />
 
-        <button
+        <LoadingButton
           type="button"
           onClick={handleOpenAdd}
           className="h-11 cursor-pointer rounded-lg bg-[#0B3575] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#082A5E]"
         >
           + Add food
-        </button>
+        </LoadingButton>
       </div>
 
       {toast ? (
@@ -135,13 +144,14 @@ export default function FoodLibraryPage() {
                     <td className="px-4 py-3.5 text-[#0B0F19]">{food.salt}</td>
                     <td className="px-4 py-3.5 text-[#0B0F19]">{food.fluid}</td>
                     <td className="px-5 py-3.5">
-                      <button
+                      <LoadingButton
                         type="button"
+                        spinnerSize="xs"
                         onClick={() => handleOpenEdit(food)}
                         className="cursor-pointer font-medium text-[#0B0F19] hover:text-[#0B3575] hover:underline"
                       >
                         Edit
-                      </button>
+                      </LoadingButton>
                     </td>
                   </tr>
                 ))

@@ -5,12 +5,15 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandLogo } from "../../components/BrandLogo";
 import { GradientButton } from "../../components/GradientButton";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { CANVAS_GRADIENT, COLORS } from "../../utils/theme";
 
 /**
  * 01-AUTH01 — Welcome screen.
  */
 export function WelcomeScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
+
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.canvasTop }}>
       <StatusBar style="light" />
@@ -73,12 +76,22 @@ export function WelcomeScreen({ navigation }) {
             <GradientButton
               title="LOGIN"
               variant="navyGradient"
-              onPress={() => navigation.navigate("Login")}
+              loading={navigatingKey === "Login"}
+              disabled={Boolean(navigatingKey && navigatingKey !== "Login")}
+              onPress={() =>
+                navigateWithLoading("Login", () => navigation.navigate("Login"))
+              }
             />
             <GradientButton
               title="SIGN UP"
               variant="black"
-              onPress={() => navigation.navigate("SignUp")}
+              loading={navigatingKey === "SignUp"}
+              disabled={Boolean(navigatingKey && navigatingKey !== "SignUp")}
+              onPress={() =>
+                navigateWithLoading("SignUp", () =>
+                  navigation.navigate("SignUp"),
+                )
+              }
             />
           </View>
         </SafeAreaView>

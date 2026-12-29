@@ -1,5 +1,5 @@
-import React from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS, SHADOWS } from "../utils/theme";
 
@@ -15,32 +15,63 @@ import { COLORS, SHADOWS } from "../utils/theme";
  *
  * Uses TouchableOpacity with plain style arrays/objects (never function styles)
  * so NativeWind v4 cssInterop preserves every style property on iOS and Android.
+ * Supports both controlled `loading` and automatic Promise detection on `onPress`.
  */
 export function GradientButton({
   title,
+  loadingTitle,
   subtitle,
   onPress,
   variant = "black",
   icon,
   disabled = false,
+  loading = false,
   className = "",
   style,
 }) {
-  const isDisabled = disabled || variant === "disabled";
+  const [internalLoading, setInternalLoading] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const isLoading = Boolean(loading || internalLoading);
+  const isDisabled = disabled || variant === "disabled" || isLoading;
+  const displayTitle = isLoading && loadingTitle ? loadingTitle : title;
+  const opacity = isLoading ? 0.88 : isDisabled ? 0.5 : 1;
+
+  function handlePress(event) {
+    if (isDisabled || typeof onPress !== "function") return;
+    const result = onPress(event);
+    if (result && typeof result.then === "function") {
+      setInternalLoading(true);
+      Promise.resolve(result).finally(() => {
+        if (isMountedRef.current) {
+          setInternalLoading(false);
+        }
+      });
+    }
+  }
 
   if (variant === "navyGradient") {
     return (
       <TouchableOpacity
         activeOpacity={0.86}
-        onPress={onPress}
+        onPress={handlePress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: isLoading }}
         className={className}
         style={[
           {
             borderRadius: 12,
             overflow: "hidden",
             backgroundColor: COLORS.blueBtnEnd,
-            opacity: isDisabled ? 0.5 : 1,
+            opacity,
           },
           SHADOWS.button,
           style,
@@ -59,7 +90,15 @@ export function GradientButton({
             borderRadius: 12,
           }}
         >
-          {icon ? <View style={{ marginRight: 10 }}>{icon}</View> : null}
+          {isLoading ? (
+            <ActivityIndicator
+              size="small"
+              color="#FFFFFF"
+              style={{ marginRight: 10 }}
+            />
+          ) : icon ? (
+            <View style={{ marginRight: 10 }}>{icon}</View>
+          ) : null}
           <Text
             style={{
               color: "#FFFFFF",
@@ -68,7 +107,7 @@ export function GradientButton({
               letterSpacing: 1.4,
             }}
           >
-            {title}
+            {displayTitle}
           </Text>
         </LinearGradient>
       </TouchableOpacity>
@@ -84,15 +123,17 @@ export function GradientButton({
     return (
       <TouchableOpacity
         activeOpacity={0.86}
-        onPress={onPress}
+        onPress={handlePress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: isLoading }}
         className={className}
         style={[
           {
             borderRadius: 14,
             overflow: "hidden",
             backgroundColor: "#FFFFFF",
-            opacity: isDisabled ? 0.5 : 1,
+            opacity,
           },
           SHADOWS.card,
           style,
@@ -121,7 +162,7 @@ export function GradientButton({
               alignItems: "center",
             }}
           >
-            {icon ? (
+            {icon || isLoading ? (
               <View
                 style={{
                   width: 44,
@@ -130,7 +171,11 @@ export function GradientButton({
                   marginRight: variant === "workoutCard" ? 14 : 16,
                 }}
               >
-                {icon}
+                {isLoading ? (
+                  <ActivityIndicator size="small" color={COLORS.navy} />
+                ) : (
+                  icon
+                )}
               </View>
             ) : null}
             <Text
@@ -140,10 +185,10 @@ export function GradientButton({
                 fontSize: variant === "workoutCard" ? 18 : 17,
                 fontWeight: "700",
                 letterSpacing: variant === "workoutCard" ? 0.3 : 1.2,
-                textAlign: icon ? "left" : "center",
+                textAlign: icon || isLoading ? "left" : "center",
               }}
             >
-              {title}
+              {displayTitle}
             </Text>
           </View>
         </LinearGradient>
@@ -155,8 +200,10 @@ export function GradientButton({
     return (
       <TouchableOpacity
         activeOpacity={0.88}
-        onPress={onPress}
+        onPress={handlePress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: isLoading }}
         className={className}
         style={[
           {
@@ -167,22 +214,27 @@ export function GradientButton({
             justifyContent: "center",
             paddingHorizontal: 24,
             paddingVertical: 16,
-            opacity: isDisabled ? 0.5 : 1,
+            opacity,
           },
           SHADOWS.button,
           style,
         ]}
       >
-        <Text
-          style={{
-            color: "#FFFFFF",
-            fontSize: 18,
-            fontWeight: "700",
-            letterSpacing: 0.3,
-          }}
-        >
-          {title}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : null}
+          <Text
+            style={{
+              color: "#FFFFFF",
+              fontSize: 18,
+              fontWeight: "700",
+              letterSpacing: 0.3,
+            }}
+          >
+            {displayTitle}
+          </Text>
+        </View>
         {subtitle ? (
           <Text style={{ color: "#DBEAFE", fontSize: 13, marginTop: 4 }}>
             {subtitle}
@@ -196,23 +248,30 @@ export function GradientButton({
     return (
       <TouchableOpacity
         activeOpacity={0.86}
-        onPress={onPress}
+        onPress={handlePress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isDisabled, busy: isLoading }}
         className={className}
         style={[
           {
             height: 52,
             borderRadius: 26,
             backgroundColor: COLORS.yellowModal,
+            flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
             paddingHorizontal: 24,
-            opacity: isDisabled ? 0.5 : 1,
+            gap: 8,
+            opacity,
           },
           SHADOWS.card,
           style,
         ]}
       >
+        {isLoading ? (
+          <ActivityIndicator size="small" color="#1E293B" />
+        ) : null}
         <Text
           style={{
             color: "#1E293B",
@@ -221,7 +280,7 @@ export function GradientButton({
             letterSpacing: 1,
           }}
         >
-          {title}
+          {displayTitle}
         </Text>
       </TouchableOpacity>
     );
@@ -265,8 +324,10 @@ export function GradientButton({
   return (
     <TouchableOpacity
       activeOpacity={0.86}
-      onPress={onPress}
+      onPress={handlePress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: isLoading }}
       className={className}
       style={[
         {
@@ -277,13 +338,21 @@ export function GradientButton({
           alignItems: "center",
           justifyContent: "center",
           paddingHorizontal: 24,
-          opacity: isDisabled ? 0.5 : 1,
+          opacity,
         },
         SHADOWS.button,
         style,
       ]}
     >
-      {icon ? <View style={{ marginRight: 8 }}>{icon}</View> : null}
+      {isLoading ? (
+        <ActivityIndicator
+          size="small"
+          color="#FFFFFF"
+          style={{ marginRight: 8 }}
+        />
+      ) : icon ? (
+        <View style={{ marginRight: 8 }}>{icon}</View>
+      ) : null}
       <Text
         style={{
           color: "#FFFFFF",
@@ -292,7 +361,7 @@ export function GradientButton({
           letterSpacing: 0.6,
         }}
       >
-        {title}
+        {displayTitle}
       </Text>
     </TouchableOpacity>
   );

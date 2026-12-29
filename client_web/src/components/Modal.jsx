@@ -7,13 +7,14 @@ export function Modal({
   title,
   subtitle,
   onClose,
+  preventClose = false,
   maxWidthClass = "max-w-[760px]",
   children,
 }) {
   useEffect(() => {
     if (!open) return undefined;
     function handleKeyDown(event) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !preventClose) onClose();
     }
     document.addEventListener("keydown", handleKeyDown);
     const prevOverflow = document.body.style.overflow;
@@ -22,14 +23,14 @@ export function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open, onClose]);
+  }, [open, onClose, preventClose]);
 
   if (!open) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#05070F]/45 p-4"
-      onClick={onClose}
+      onClick={preventClose ? undefined : onClose}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -50,7 +51,8 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-sm font-medium text-[#0B3575] transition-colors hover:bg-[#F2F5FB]"
+            disabled={preventClose}
+            className="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-sm font-medium text-[#0B3575] transition-colors hover:bg-[#F2F5FB] disabled:cursor-not-allowed disabled:opacity-45"
           >
             × Close
           </button>

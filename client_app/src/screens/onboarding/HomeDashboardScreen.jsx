@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { GradientButton } from "../../components/GradientButton";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { APP_IMAGES } from "../../utils/assets";
 import { getRoleLabel } from "../../utils/roleAccess";
 import { COLORS, SCRIPT_FONT, SHADOWS } from "../../utils/theme";
@@ -13,21 +15,105 @@ import { COLORS, SCRIPT_FONT, SHADOWS } from "../../utils/theme";
  * 07-ONB02 — Home dashboard screen (Donor & Recipient entry point).
  */
 export function HomeDashboardScreen({ navigation }) {
-  const { user, logout } = useAppContext();
+  const { user, helpRequests = [], logout } = useAppContext();
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const isMountedRef = useRef(true);
   const displayName = (user?.fullName || "USER").toUpperCase();
   const roleLabel = getRoleLabel(user?.role);
+  const openHelpCount = helpRequests.filter((r) => !r.isResolved).length;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      // Clear local session regardless
+    } finally {
+      if (isMountedRef.current) {
+        setLoggingOut(false);
+      }
+    }
+  }
 
   return (
     <ScreenBackground edges={["top"]}>
       <View
         style={{
-          alignItems: "flex-end",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
           paddingHorizontal: 20,
           paddingTop: 8,
         }}
       >
-        <Pressable
-          onPress={logout}
+        <LoadingTouchable
+          loading={navigatingKey === "HelpRequests"}
+          disabled={loggingOut}
+          spinnerColor={COLORS.navy}
+          onPress={() =>
+            navigateWithLoading("HelpRequests", () =>
+              navigation.navigate("HelpRequests"),
+            )
+          }
+          accessibilityLabel="Help and Support"
+          style={[
+            {
+              height: 36,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: COLORS.cardBorder,
+              backgroundColor: "rgba(255,255,255,0.88)",
+              paddingHorizontal: 12,
+            },
+            SHADOWS.card,
+          ]}
+        >
+          <Ionicons name="help-circle-outline" size={18} color={COLORS.navy} />
+          <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.navy }}>
+            Help
+          </Text>
+          {openHelpCount > 0 ? (
+            <View
+              style={{
+                minWidth: 18,
+                height: 18,
+                borderRadius: 9,
+                backgroundColor: COLORS.navy,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: 5,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: "800",
+                  color: "#FFFFFF",
+                }}
+              >
+                {openHelpCount}
+              </Text>
+            </View>
+          ) : null}
+        </LoadingTouchable>
+
+        <LoadingTouchable
+          loading={loggingOut}
+          replaceContent
+          spinnerColor="#64748B"
+          onPress={handleLogout}
           accessibilityLabel="Sign out"
           style={{
             width: 38,
@@ -37,7 +123,7 @@ export function HomeDashboardScreen({ navigation }) {
           }}
         >
           <Ionicons name="chevron-back" size={24} color="#64748B" />
-        </Pressable>
+        </LoadingTouchable>
       </View>
 
       <View
@@ -134,15 +220,25 @@ export function HomeDashboardScreen({ navigation }) {
           <GradientButton
             title="SETUP"
             variant="skyCard"
+            loading={navigatingKey === "EditProfile"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "EditProfile")}
             icon={<Ionicons name="settings-outline" size={30} color="#475569" />}
-            onPress={() => navigation.navigate("EditProfile")}
+            onPress={() =>
+              navigateWithLoading("EditProfile", () =>
+                navigation.navigate("EditProfile"),
+              )
+            }
           />
 
           <GradientButton
             title="DIVE IN"
             variant="skyCard"
+            loading={navigatingKey === "DiveIn"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "DiveIn")}
             icon={<Ionicons name="play-circle-outline" size={32} color="#475569" />}
-            onPress={() => navigation.navigate("DiveIn")}
+            onPress={() =>
+              navigateWithLoading("DiveIn", () => navigation.navigate("DiveIn"))
+            }
           />
         </View>
       </View>

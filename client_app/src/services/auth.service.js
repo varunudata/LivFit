@@ -1,21 +1,39 @@
 import { apiClient } from "./api";
 
-/**
- * Phase 2 runs independently with local state/mock data.
- * These service helpers preserve the exact Phase 1 backend endpoints
- * so Phase 4 full-stack integration requires minimal screen changes.
- */
 export const authService = {
-  endpoints: {
-    register: "/auth/register",
-    login: "/auth/login",
-    refresh: "/auth/refresh",
-    logout: "/auth/logout",
-    me: "/auth/me",
+  async login({ email, password }) {
+    const res = await apiClient.post("/auth/login", { email, password });
+    return res.data.data;
+  },
+
+  async register({ email, password, firstName, lastName, role = "RECIPIENT", phone }) {
+    const res = await apiClient.post("/auth/register", {
+      email,
+      password,
+      firstName,
+      lastName,
+      role,
+      ...(phone ? { phone } : {}),
+    });
+    return res.data.data;
+  },
+
+  async refresh(refreshToken) {
+    const res = await apiClient.post("/auth/refresh", { refreshToken });
+    return res.data.data;
+  },
+
+  async logout(refreshToken) {
+    await apiClient.post("/auth/logout", refreshToken ? { refreshToken } : {});
+  },
+
+  async getMe() {
+    const res = await apiClient.get("/auth/me");
+    return res.data.data.user;
   },
 
   async checkServerHealth() {
-    const response = await apiClient.get("/health");
-    return response.data;
+    const res = await apiClient.get("/health");
+    return res.data;
   },
 };

@@ -1,10 +1,12 @@
-import React from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BrandLogo } from "../../components/BrandLogo";
 import { GradientButton } from "../../components/GradientButton";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { useAppContext } from "../../context/AppContext";
+import { extractApiErrorMessage } from "../../services/api";
 import { ROLES } from "../../utils/roleAccess";
 import { COLORS } from "../../utils/theme";
 
@@ -13,19 +15,63 @@ import { COLORS } from "../../utils/theme";
  */
 export function ChooseRoleScreen({ navigation }) {
   const { selectRole, logout } = useAppContext();
+  const [selectingRole, setSelectingRole] = useState(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const isMountedRef = useRef(true);
 
-  function handleBack() {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleSelectRole(role) {
+    if (selectingRole || loggingOut) return;
+    setErrorMessage("");
+    setSelectingRole(role);
+    try {
+      await selectRole(role);
+    } catch (err) {
+      if (isMountedRef.current) {
+        setErrorMessage(
+          extractApiErrorMessage(err, "Could not save your role. Please try again."),
+        );
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSelectingRole(null);
+      }
+    }
+  }
+
+  async function handleBack() {
+    if (selectingRole || loggingOut) return;
     if (navigation.canGoBack()) {
       navigation.goBack();
-    } else {
-      logout();
+      return;
+    }
+    setLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      // Clear local session regardless
+    } finally {
+      if (isMountedRef.current) {
+        setLoggingOut(false);
+      }
     }
   }
 
   return (
     <ScreenBackground style={{ paddingHorizontal: 32 }}>
       <View style={{ alignItems: "flex-end", paddingTop: 8 }}>
-        <Pressable
+        <LoadingTouchable
+          loading={loggingOut}
+          disabled={Boolean(selectingRole)}
+          replaceContent
+          spinnerColor="#64748B"
           onPress={handleBack}
           accessibilityLabel="Back"
           style={{
@@ -36,7 +82,7 @@ export function ChooseRoleScreen({ navigation }) {
           }}
         >
           <Ionicons name="chevron-back" size={24} color="#64748B" />
-        </Pressable>
+        </LoadingTouchable>
       </View>
 
       <View
@@ -71,8 +117,11 @@ export function ChooseRoleScreen({ navigation }) {
         <View style={{ marginTop: 18, width: "100%", maxWidth: 292 }}>
           <GradientButton
             title="DONOR"
+            loadingTitle="SAVING..."
             variant="navyGradient"
-            onPress={() => selectRole(ROLES.DONOR)}
+            loading={selectingRole === ROLES.DONOR}
+            disabled={Boolean(selectingRole && selectingRole !== ROLES.DONOR) || loggingOut}
+            onPress={() => handleSelectRole(ROLES.DONOR)}
           />
 
           <Text
@@ -89,9 +138,26 @@ export function ChooseRoleScreen({ navigation }) {
 
           <GradientButton
             title="RECIPIENT"
+            loadingTitle="SAVING..."
             variant="black"
-            onPress={() => selectRole(ROLES.RECIPIENT)}
+            loading={selectingRole === ROLES.RECIPIENT}
+            disabled={Boolean(selectingRole && selectingRole !== ROLES.RECIPIENT) || loggingOut}
+            onPress={() => handleSelectRole(ROLES.RECIPIENT)}
           />
+
+          {errorMessage ? (
+            <Text
+              style={{
+                marginTop: 14,
+                textAlign: "center",
+                fontSize: 12.5,
+                fontWeight: "600",
+                color: "#B91C1C",
+              }}
+            >
+              {errorMessage}
+            </Text>
+          ) : null}
         </View>
       </View>
 

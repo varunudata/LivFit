@@ -1,6 +1,7 @@
 import React from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavLoading } from "../hooks/useNavLoading";
 import { COLORS, SHADOWS } from "../utils/theme";
 
 const NAV_ITEMS = [
@@ -16,6 +17,7 @@ const NAV_ITEMS = [
  */
 export function BottomNavBar({ navigation, activeRoute }) {
   const insets = useSafeAreaInsets();
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
 
   return (
     <View
@@ -31,13 +33,21 @@ export function BottomNavBar({ navigation, activeRoute }) {
     >
       {NAV_ITEMS.map((item) => {
         const isActive = activeRoute === item.key;
+        const isLoading = navigatingKey === item.key;
         return (
           <TouchableOpacity
             key={item.key}
             activeOpacity={0.85}
-            onPress={() => navigation.navigate(item.key)}
+            disabled={isLoading}
+            onPress={() => {
+              if (isActive) return;
+              navigateWithLoading(item.key, () =>
+                navigation.navigate(item.key),
+              );
+            }}
             accessibilityRole="button"
             accessibilityLabel={item.label.replace("\n", " ")}
+            accessibilityState={{ busy: isLoading }}
             style={[
               {
                 flex: 1,
@@ -49,22 +59,27 @@ export function BottomNavBar({ navigation, activeRoute }) {
                 backgroundColor: COLORS.obsidian,
                 borderWidth: isActive ? 1.5 : 0,
                 borderColor: isActive ? "#82A6F3" : "transparent",
+                opacity: isLoading ? 0.88 : 1,
               },
               SHADOWS.button,
             ]}
           >
-            <Text
-              style={{
-                color: "#FFFFFF",
-                fontSize: 12.5,
-                fontWeight: "700",
-                textAlign: "center",
-                lineHeight: 15,
-              }}
-              numberOfLines={2}
-            >
-              {item.label}
-            </Text>
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: 12.5,
+                  fontWeight: "700",
+                  textAlign: "center",
+                  lineHeight: 15,
+                }}
+                numberOfLines={2}
+              >
+                {item.label}
+              </Text>
+            )}
             {isActive ? (
               <View
                 style={{

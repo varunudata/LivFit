@@ -1,262 +1,473 @@
-import React, { createContext, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import {
-  buildInitialDietLogs,
   createEmptyDayMeals,
   FOOD_LIBRARY,
   formatDateKey,
+  MEAL_SLOTS,
+  shiftDateKey,
 } from "../data/mockFoods";
+import { INITIAL_WORKOUT_CHECKLIST } from "../data/mockWorkouts";
 import {
-  buildInitialWorkoutHistory,
-  INITIAL_WORKOUT_CHECKLIST,
-  WORKOUT_VIDEOS,
-} from "../data/mockWorkouts";
+  extractApiErrorMessage,
+  registerUnauthorizedHandler,
+  setApiAuthToken,
+} from "../services/api";
+import { authService } from "../services/auth.service";
+import { careApiService } from "../services/careApi.service";
+import {
+  normalizeHelpRequest,
+  upsertHelpRequest,
+} from "../utils/helpRequestUtils";
 import {
   canAccessMeldCalculator,
   getDefaultNutritionTargets,
   getDefaultWorkoutGoals,
+  needsInitialRoleSelection,
 } from "../utils/roleAccess";
+import {
+  clearStoredRefreshToken,
+  getStoredRefreshToken,
+  setStoredRefreshToken,
+} from "../utils/tokenStorage";
 
 const AppContext = createContext(undefined);
 
-function maskContact(channel, contact) {
-  if (!contact) return "";
-  if (channel === "email") {
-    const [local, domain] = contact.split("@");
-    if (!domain) return contact;
-    const prefix = local.slice(0, 1);
-    return `${prefix}•••@${domain}`;
+function mapBackendUser(u) {
+  if (!u) return null;
+  const fullName =
+    u.profile?.displayName ||
+    `${u.profile?.firstName || ""} ${u.profile?.lastName || ""}`.trim() ||
+    u.email;
+  const prefs = u.settings?.preferences || {};
+  return {
+    id: u.id,
+    email: u.email,
+    phone: u.profile?.phone || "",
+    fullName,
+    firstName: u.profile?.firstName || "",
+    lastName: u.profile?.lastName || "",
+    role: u.role,
+    roleSelectedAt: u.roleSelectedAt ?? null,
+    verified: true,
+    surgeryWeek: u.profile?.surgeryWeek ?? 0,
+    meldAtSetup: u.role === "RECIPIENT" ? (u.profile?.meldAtSetup ?? null) : null,
+    savedMeldInputs: prefs.savedMeldInputs || null,
+  };
+}
+
+function mapFoodFromApi(f) {
+  return {
+    id: f.id,
+    name: f.name,
+    tableLabel: `${f.name} (${f.servingUnit || f.unit || "serving"})`,
+    unit: f.servingUnit || f.unit || "serving",
+    kcal: Number(f.kcal ?? f.calories ?? 0),
+    protein: Number(f.protein ?? f.proteinGrams ?? 0),
+    carbs: Number(f.carbs ?? f.carbsGrams ?? 0),
+    fat: Number(f.fat ?? f.fatGrams ?? 0),
+    salt: Number(f.salt ?? f.saltGrams ?? 0),
+    fluid: Number(f.fluid ?? f.fluidMl ?? 0),
+  };
+}
+
+function mapVideoFromApi(v) {
+  const catUpper = String(v.category || "").toUpperCase().includes("LOWER")
+    ? "LOWER_BODY"
+    : "UPPER_BODY";
+  const intensityUpper = String(v.intensity || v.difficultyLevel || "EASY").toUpperCase();
+  const durationMinutes = Number(v.durationMinutes) || 10;
+  const fromWeek = Number(v.fromWeek ?? v.suitableFromWeek ?? 0);
+  const postOpStage =
+    fromWeek <= 1 ? "<1_WEEK" : fromWeek <= 4 ? "<4_WEEKS" : ">4_WEEKS";
+  const durationBucket =
+    durationMinutes < 10 ? "<10" : durationMinutes <= 20 ? "<20" : ">20";
+
+  return {
+    id: v.id,
+    title: v.title,
+    cardTitle: v.title,
+    category: catUpper,
+    categoryLabel: v.category || "Upper body",
+    durationMinutes,
+    durationLabel: v.duration || `${durationMinutes}:00`,
+    durationBucket,
+    intensity: intensityUpper,
+    postOpStage,
+    suitableFromWeek: fromWeek,
+    estimatedCalories: Number(v.estimatedCalories) || durationMinutes * 8,
+    sets: Number(v.setsCount) || 2,
+    exercises: Number(v.exercisesCount) || 2,
+    videoUrl: v.videoUrl || "",
+    imageKey: catUpper === "LOWER_BODY" ? "bands" : "dumbbells",
+    videoHeroKey: "videoHero",
+    description: v.description || "Guided recovery workout routine.",
+  };
+}
+
+function buildDietMapFromLogs(logs) {
+  const map = {};
+  for (const log of logs || []) {
+    const dk = log.date;
+    if (!map[dk]) {
+      map[dk] = createEmptyDayMeals();
+    }
+    const slotKey = log.mealType === "SNACK" ? "EVENING_SNACK" : log.mealType;
+    if (!map[dk][slotKey]) {
+      map[dk][slotKey] = [];
+    }
+    for (const item of log.items || []) {
+      map[dk][slotKey].push({
+        id: item.id,
+        foodId: item.foodItemId || item.name,
+        foodItemId: item.foodItemId || null,
+        customName: item.name,
+        unit: item.unit,
+        quantity: Number(item.quantity) || 1,
+        kcalPerUnit: Number(item.quantity) ? Number(item.kcal) / Number(item.quantity) : 0,
+        proteinPerUnit: Number(item.quantity) ? Number(item.protein) / Number(item.quantity) : 0,
+        carbsPerUnit: Number(item.quantity) ? Number(item.carbs) / Number(item.quantity) : 0,
+        fatPerUnit: Number(item.quantity) ? Number(item.fat) / Number(item.quantity) : 0,
+        saltPerUnit: Number(item.quantity) ? Number(item.salt) / Number(item.quantity) : 0,
+        fluidPerUnit: Number(item.quantity) ? Number(item.fluid) / Number(item.quantity) : 0,
+      });
+    }
   }
-  const visible = contact.slice(-4);
-  return `••••••${visible}`;
+  return map;
+}
+
+function toApiMealsPayload(dayMeals, foodLibrary) {
+  const foodById = new Map(foodLibrary.map((f) => [f.id, f]));
+  return MEAL_SLOTS.map((slot) => ({
+    mealType: slot.key,
+    items: (dayMeals[slot.key] || []).map((item) => {
+      const refFood = foodById.get(item.foodItemId || item.foodId);
+      const isUuid =
+        typeof (item.foodItemId || item.foodId) === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          item.foodItemId || item.foodId,
+        );
+      return {
+        foodItemId: isUuid ? item.foodItemId || item.foodId : null,
+        customName: refFood?.name || item.customName || "Food item",
+        quantity: Number(item.quantity) || 1,
+        unit: refFood?.unit || item.unit || "serving",
+        calories: refFood?.kcal ?? item.kcalPerUnit ?? 0,
+        proteinGrams: refFood?.protein ?? item.proteinPerUnit ?? 0,
+        carbsGrams: refFood?.carbs ?? item.carbsPerUnit ?? 0,
+        fatGrams: refFood?.fat ?? item.fatPerUnit ?? 0,
+        saltGrams: refFood?.salt ?? item.saltPerUnit ?? 0,
+        fluidMl: refFood?.fluid ?? item.fluidPerUnit ?? 0,
+      };
+    }),
+  }));
 }
 
 export function AppProvider({ children }) {
-  const [isReady, setIsReady] = useState(true);
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [pendingVerification, setPendingVerification] = useState(null);
   const [user, setUser] = useState(null);
 
-  // Diet Tracker local state
-  const [dietLogsByDate, setDietLogsByDate] = useState(() => buildInitialDietLogs());
-
-  // Workout Buddy local state
-  const [workoutHistory, setWorkoutHistory] = useState(() => buildInitialWorkoutHistory());
+  const [foodLibrary, setFoodLibrary] = useState(FOOD_LIBRARY);
+  const [dietLogsByDate, setDietLogsByDate] = useState({});
+  const [workoutVideos, setWorkoutVideos] = useState([]);
+  const [workoutHistory, setWorkoutHistory] = useState([]);
   const [checklist, setChecklist] = useState(INITIAL_WORKOUT_CHECKLIST);
+  const [journalEntries, setJournalEntries] = useState([]);
+  const [remoteTargets, setRemoteTargets] = useState(null);
+  const [helpRequests, setHelpRequests] = useState([]);
+  const [helpRequestsLoading, setHelpRequestsLoading] = useState(false);
+  const [helpRequestsError, setHelpRequestsError] = useState("");
 
-  // Bottom dock Journal local state
-  const [journalEntries, setJournalEntries] = useState([
-    {
-      id: "j-1",
-      dateKey: formatDateKey(new Date()),
-      title: "Feeling steady after morning walk",
-      body: "Kept water intake steady and stayed within daily salt target.",
-    },
-  ]);
-
-  function login({ email, rememberMe = false }) {
-    const normalized = email.trim().toLowerCase();
-    const derivedName = normalized.split("@")[0].replace(/[._-]+/g, " ");
-    const formattedName =
-      derivedName
-        .split(" ")
-        .filter(Boolean)
-        .map((part) => part[0].toUpperCase() + part.slice(1))
-        .join(" ") || "Maheshwaran";
-
-    setUser((prev) => ({
-      id: prev?.id || "local-user-1",
-      email: normalized,
-      phone: prev?.phone || "",
-      fullName: prev?.fullName || formattedName,
-      role: prev?.role || null, // Routes to ChooseRole if no role yet
-      verified: true,
-      rememberMe,
-      surgeryWeek: prev?.surgeryWeek ?? 6,
-      savedMeldInputs: prev?.savedMeldInputs ?? null,
-    }));
-    setIsAuthenticated(true);
-  }
-
-  function loginWithGoogle() {
-    setUser((prev) => ({
-      id: prev?.id || "local-google-user",
-      email: prev?.email || "maheshwaran@gmail.com",
-      phone: prev?.phone || "",
-      fullName: prev?.fullName || "Maheshwaran",
-      role: prev?.role || null,
-      verified: true,
-      rememberMe: true,
-      surgeryWeek: prev?.surgeryWeek ?? 6,
-      savedMeldInputs: prev?.savedMeldInputs ?? null,
-    }));
-    setIsAuthenticated(true);
-  }
-
-  function startSignUp({ fullName, channel, contact }) {
-    const trimmedName = fullName.trim();
-    const trimmedContact = contact.trim();
-    setPendingVerification({
-      fullName: trimmedName,
-      channel,
-      contact: trimmedContact,
-      maskedTarget: maskContact(channel, trimmedContact),
-      email: channel === "email" ? trimmedContact.toLowerCase() : "",
-      phone: channel === "phone" ? trimmedContact : "",
-    });
-  }
-
-  function completeVerification() {
-    const pending = pendingVerification;
-    setUser({
-      id: `local-${Date.now()}`,
-      email: pending?.email || "member@livfit.app",
-      phone: pending?.phone || "",
-      fullName: pending?.fullName || "Maheshwaran",
-      role: null,
-      verified: true,
-      rememberMe: true,
-      surgeryWeek: 4,
-      savedMeldInputs: null,
-    });
+  const clearSessionState = useCallback(() => {
+    setApiAuthToken(null);
+    setIsAuthenticated(false);
     setPendingVerification(null);
-    setIsAuthenticated(true);
-  }
+    setUser(null);
+    setDietLogsByDate({});
+    setWorkoutVideos([]);
+    setWorkoutHistory([]);
+    setJournalEntries([]);
+    setHelpRequests([]);
+    setHelpRequestsLoading(false);
+    setHelpRequestsError("");
+  }, []);
 
-  function selectRole(role) {
-    setUser((prev) => ({
-      ...(prev || {
-        id: "local-user-1",
-        email: "maheshwaran@gmail.com",
-        phone: "",
-        fullName: "Maheshwaran",
-        verified: true,
-        surgeryWeek: 6,
-        savedMeldInputs: null,
-      }),
-      role,
-    }));
-    setIsAuthenticated(true);
-  }
+  const loadUserWorkspace = useCallback(async () => {
+    const todayKey = formatDateKey(new Date());
+    const fromKey = shiftDateKey(todayKey, -45);
 
-  function updateProfile({ fullName, phone, surgeryWeek }) {
-    setUser((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        fullName: fullName !== undefined ? fullName.trim() : prev.fullName,
-        phone: phone !== undefined ? phone.trim() : prev.phone,
-        surgeryWeek:
-          surgeryWeek !== undefined && surgeryWeek !== ""
-            ? Number(surgeryWeek)
-            : prev.surgeryWeek,
-      };
+    const [
+      foodsRes,
+      dietRes,
+      videosRes,
+      workoutsRes,
+      progressRes,
+      settingsRes,
+      helpRes,
+    ] = await Promise.all([
+      careApiService.getFoods(),
+      careApiService.getDietLogs({ from: fromKey, to: todayKey }),
+      careApiService.getVideos(),
+      careApiService.getWorkoutSessions(),
+      careApiService.getProgressEntries(),
+      careApiService.getSettings(),
+      careApiService.getHelpRequests().catch(() => null),
+    ]);
+
+    if (Array.isArray(foodsRes) && foodsRes.length > 0) {
+      setFoodLibrary(foodsRes.map(mapFoodFromApi));
+    }
+    setDietLogsByDate(buildDietMapFromLogs(dietRes));
+    setWorkoutVideos((videosRes || []).map(mapVideoFromApi));
+    setWorkoutHistory(workoutsRes || []);
+    setJournalEntries(progressRes || []);
+    if (settingsRes?.dailyTargets) {
+      setRemoteTargets(settingsRes.dailyTargets);
+    }
+    if (Array.isArray(helpRes)) {
+      setHelpRequests(helpRes.map(normalizeHelpRequest));
+      setHelpRequestsError("");
+    }
+  }, []);
+
+  // Restore session on app launch from SecureStore
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      clearSessionState();
     });
+
+    let active = true;
+    (async () => {
+      try {
+        const storedRefresh = await getStoredRefreshToken();
+        if (!storedRefresh) return;
+
+        const data = await authService.refresh(storedRefresh);
+        if (!active) return;
+
+        if (!["DONOR", "RECIPIENT"].includes(data?.user?.role)) {
+          await authService.logout(data?.refreshToken || storedRefresh).catch(() => {});
+          await clearStoredRefreshToken();
+          return;
+        }
+
+        if (data.refreshToken) {
+          await setStoredRefreshToken(data.refreshToken);
+        }
+        setApiAuthToken(data.accessToken);
+        setUser(mapBackendUser(data.user));
+        setIsAuthenticated(true);
+        await loadUserWorkspace();
+      } catch {
+        await clearStoredRefreshToken();
+        if (active) clearSessionState();
+      } finally {
+        if (active) setIsBootstrapping(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [clearSessionState, loadUserWorkspace]);
+
+  async function login({ email, password }) {
+    const data = await authService.login({ email, password });
+
+    if (!["DONOR", "RECIPIENT"].includes(data?.user?.role)) {
+      await authService.logout(data?.refreshToken).catch(() => {});
+      throw new Error(
+        "This mobile app is for Donor and Recipient accounts. Staff and Admins should sign in on the LIVfit Care web dashboard.",
+      );
+    }
+
+    if (data.refreshToken) {
+      await setStoredRefreshToken(data.refreshToken);
+    }
+    setApiAuthToken(data.accessToken);
+    setUser(mapBackendUser(data.user));
+    setIsAuthenticated(true);
+    await loadUserWorkspace();
   }
 
-  function saveMeldInputs(values) {
+  async function registerAccount({ fullName, email, password, phone, role = "RECIPIENT" }) {
+    const parts = fullName.trim().split(/\s+/);
+    const firstName = parts[0] || fullName.trim();
+    const lastName = parts.slice(1).join(" ") || "Member";
+
+    const data = await authService.register({
+      email: email.trim().toLowerCase(),
+      password,
+      firstName,
+      lastName,
+      role,
+      phone,
+    });
+
+    if (data.refreshToken) {
+      await setStoredRefreshToken(data.refreshToken);
+    }
+    setApiAuthToken(data.accessToken);
+    setUser(mapBackendUser(data.user));
+    setIsAuthenticated(true);
+    await loadUserWorkspace();
+  }
+
+  async function selectRole(role) {
+    const updatedUser = await careApiService.updateProfile({ role });
+    setUser(mapBackendUser(updatedUser));
+  }
+
+  async function updateProfile({ fullName, phone, surgeryWeek }) {
+    const payload = {};
+    if (fullName !== undefined && fullName.trim()) {
+      const parts = fullName.trim().split(/\s+/);
+      payload.firstName = parts[0] || fullName.trim();
+      payload.lastName = parts.slice(1).join(" ") || user?.lastName || "Member";
+      payload.displayName = fullName.trim();
+    }
+    if (phone !== undefined) {
+      payload.phone = phone.trim() || null;
+    }
+    if (surgeryWeek !== undefined && surgeryWeek !== "") {
+      payload.surgeryWeek = Number(surgeryWeek);
+    }
+    const updatedUser = await careApiService.updateProfile(payload);
+    setUser(mapBackendUser(updatedUser));
+  }
+
+  async function saveMeldInputs(values) {
     if (!user || !canAccessMeldCalculator(user.role)) {
       return false;
     }
+    const payload = {
+      ...values,
+      savedAt: new Date().toISOString(),
+    };
+    await careApiService.updateMySettings({
+      preferences: { savedMeldInputs: payload },
+    });
     setUser((prev) => ({
       ...prev,
-      savedMeldInputs: {
-        ...values,
-        savedAt: new Date().toISOString(),
-      },
+      savedMeldInputs: payload,
     }));
     return true;
   }
 
-  function logout() {
-    setIsAuthenticated(false);
-    setPendingVerification(null);
-    setUser(null);
+  async function logout() {
+    try {
+      const storedRefresh = await getStoredRefreshToken();
+      await authService.logout(storedRefresh);
+    } catch {
+      // Clear local session regardless
+    } finally {
+      await clearStoredRefreshToken();
+      clearSessionState();
+    }
   }
 
-  // --- Diet Tracker Mutations ---
+  // --- Diet Tracker Mutations (optimistic local + persisted PUT) ---
   function getDayMeals(dateKey) {
     return dietLogsByDate[dateKey] || createEmptyDayMeals();
   }
 
-  function saveDayMeals(dateKey, updatedMeals) {
+  async function persistDayMeals(dateKey, dayMeals) {
+    const apiMeals = toApiMealsPayload(dayMeals, foodLibrary);
+    await careApiService.saveDietDay(dateKey, apiMeals);
+  }
+
+  async function saveDayMeals(dateKey, updatedMeals) {
     setDietLogsByDate((prev) => ({
       ...prev,
       [dateKey]: updatedMeals,
     }));
+    await persistDayMeals(dateKey, updatedMeals);
   }
 
-  function updateMealItemQuantity(dateKey, mealSlotKey, itemId, delta) {
-    setDietLogsByDate((prev) => {
-      const dayMeals = prev[dateKey] || createEmptyDayMeals();
-      const slotItems = dayMeals[mealSlotKey] || [];
-      const nextItems = slotItems
-        .map((item) =>
-          item.id === itemId
-            ? { ...item, quantity: Math.max(0, item.quantity + delta) }
-            : item,
-        )
-        .filter((item) => item.quantity > 0);
-      return {
-        ...prev,
-        [dateKey]: {
-          ...dayMeals,
-          [mealSlotKey]: nextItems,
-        },
-      };
-    });
+  async function updateMealItemQuantity(dateKey, mealSlotKey, itemId, delta) {
+    const dayMeals = dietLogsByDate[dateKey] || createEmptyDayMeals();
+    const slotItems = dayMeals[mealSlotKey] || [];
+    const nextItems = slotItems
+      .map((item) =>
+        item.id === itemId
+          ? { ...item, quantity: Math.max(0, item.quantity + delta) }
+          : item,
+      )
+      .filter((item) => item.quantity > 0);
+    const nextDay = { ...dayMeals, [mealSlotKey]: nextItems };
+    setDietLogsByDate((prev) => ({ ...prev, [dateKey]: nextDay }));
+    await persistDayMeals(dateKey, nextDay);
   }
 
-  function changeMealItemFood(dateKey, mealSlotKey, itemId, nextFoodId) {
-    setDietLogsByDate((prev) => {
-      const dayMeals = prev[dateKey] || createEmptyDayMeals();
-      const slotItems = dayMeals[mealSlotKey] || [];
-      return {
-        ...prev,
-        [dateKey]: {
-          ...dayMeals,
-          [mealSlotKey]: slotItems.map((item) =>
-            item.id === itemId ? { ...item, foodId: nextFoodId } : item,
-          ),
-        },
-      };
-    });
-  }
-
-  function addMealItem(dateKey, mealSlotKey, foodId = FOOD_LIBRARY[0].id) {
-    setDietLogsByDate((prev) => {
-      const dayMeals = prev[dateKey] || createEmptyDayMeals();
-      const slotItems = dayMeals[mealSlotKey] || [];
-      const newItem = {
-        id: `${mealSlotKey}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        foodId,
-        quantity: 1,
-      };
-      return {
-        ...prev,
-        [dateKey]: {
-          ...dayMeals,
-          [mealSlotKey]: [...slotItems, newItem],
-        },
-      };
-    });
-  }
-
-  // --- Workout Mutations ---
-  function logCompletedWorkout(video) {
-    const entry = {
-      id: `ws-${Date.now()}`,
-      workoutId: video.id,
-      title: video.title,
-      category: video.category,
-      dateKey: formatDateKey(new Date()),
-      durationMinutes: video.durationMinutes,
-      caloriesBurned: video.estimatedCalories,
-      exercises: video.exercises,
-      sets: video.sets,
-      intensity: video.intensity,
+  async function changeMealItemFood(dateKey, mealSlotKey, itemId, nextFoodId) {
+    const refFood = foodLibrary.find((f) => f.id === nextFoodId);
+    const dayMeals = dietLogsByDate[dateKey] || createEmptyDayMeals();
+    const slotItems = dayMeals[mealSlotKey] || [];
+    const nextDay = {
+      ...dayMeals,
+      [mealSlotKey]: slotItems.map((item) =>
+        item.id === itemId
+          ? {
+              ...item,
+              foodId: nextFoodId,
+              foodItemId: nextFoodId,
+              customName: refFood?.name || item.customName,
+              unit: refFood?.unit || item.unit,
+            }
+          : item,
+      ),
     };
-    setWorkoutHistory((prev) => [entry, ...prev]);
-    return entry;
+    setDietLogsByDate((prev) => ({ ...prev, [dateKey]: nextDay }));
+    await persistDayMeals(dateKey, nextDay);
+  }
+
+  async function addMealItem(dateKey, mealSlotKey, foodId) {
+    const targetFood =
+      foodLibrary.find((f) => f.id === foodId) || foodLibrary[0];
+    if (!targetFood) return;
+
+    const dayMeals = dietLogsByDate[dateKey] || createEmptyDayMeals();
+    const slotItems = dayMeals[mealSlotKey] || [];
+    const newItem = {
+      id: `${mealSlotKey}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      foodId: targetFood.id,
+      foodItemId: targetFood.id,
+      customName: targetFood.name,
+      unit: targetFood.unit,
+      quantity: 1,
+    };
+    const nextDay = { ...dayMeals, [mealSlotKey]: [...slotItems, newItem] };
+    setDietLogsByDate((prev) => ({ ...prev, [dateKey]: nextDay }));
+    await persistDayMeals(dateKey, nextDay);
+  }
+
+  // --- Workout Mutations (persisted POST) ---
+  async function logCompletedWorkout(video) {
+    const isUuid =
+      typeof video.id === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        video.id,
+      );
+    const created = await careApiService.createWorkoutSession({
+      workoutVideoId: isUuid ? video.id : null,
+      title: video.title,
+      category: video.categoryLabel || video.category,
+      intensity: video.intensity,
+      durationMinutes: Number(video.durationMinutes) || 10,
+      caloriesBurned: Number(video.estimatedCalories) || undefined,
+      exercisesCount: Number(video.exercises) || 1,
+      setsCount: Number(video.sets) || 1,
+      completed: true,
+    });
+    setWorkoutHistory((prev) => [created, ...prev]);
+    return created;
   }
 
   function toggleChecklistItem(id) {
@@ -267,39 +478,90 @@ export function AppProvider({ children }) {
     );
   }
 
-  function addJournalEntry({ title, body }) {
-    const entry = {
-      id: `j-${Date.now()}`,
-      dateKey: formatDateKey(new Date()),
-      title: title.trim(),
-      body: body.trim(),
-    };
-    setJournalEntries((prev) => [entry, ...prev]);
+  async function addJournalEntry({ title, body }) {
+    const created = await careApiService.createProgressEntry({
+      metricType: "CUSTOM",
+      metricLabel: title.trim(),
+      value: 1,
+      unit: "note",
+      notes: body.trim(),
+    });
+    setJournalEntries((prev) => [created, ...prev]);
+    return created;
   }
 
-  const nutritionTargets = getDefaultNutritionTargets(user?.role);
+  // --- Help Requests & Care Team Messages ---
+  const refreshHelpRequests = useCallback(async () => {
+    setHelpRequestsLoading(true);
+    setHelpRequestsError("");
+    try {
+      const items = await careApiService.getHelpRequests();
+      setHelpRequests((items || []).map(normalizeHelpRequest));
+      return items;
+    } catch (err) {
+      const message = extractApiErrorMessage(
+        err,
+        "Unable to load help requests.",
+      );
+      setHelpRequestsError(message);
+      throw err;
+    } finally {
+      setHelpRequestsLoading(false);
+    }
+  }, []);
+
+  const createHelpRequest = useCallback(
+    async ({ subject, body, priority = "MEDIUM" }) => {
+      setHelpRequestsError("");
+      const created = await careApiService.createHelpRequest({
+        subject,
+        body,
+        priority,
+      });
+      const normalized = normalizeHelpRequest(created);
+      setHelpRequests((prev) => upsertHelpRequest(prev, created));
+      return normalized;
+    },
+    [],
+  );
+
+  const replyToHelpRequest = useCallback(async (requestId, body) => {
+    setHelpRequestsError("");
+    const updated = await careApiService.replyToHelpRequest(requestId, body);
+    const normalized = normalizeHelpRequest(updated);
+    setHelpRequests((prev) => upsertHelpRequest(prev, updated));
+    return normalized;
+  }, []);
+
+  const needsRoleSelection = Boolean(
+    isAuthenticated && needsInitialRoleSelection(user),
+  );
+  const nutritionTargets = remoteTargets || getDefaultNutritionTargets(user?.role);
   const workoutGoals = getDefaultWorkoutGoals(user?.role);
 
   return (
     <AppContext.Provider
       value={{
-        isReady,
-        setIsReady,
+        isBootstrapping,
         isAuthenticated,
+        needsRoleSelection,
         pendingVerification,
+        setPendingVerification,
         user,
         nutritionTargets,
         workoutGoals,
-        foodLibrary: FOOD_LIBRARY,
+        foodLibrary,
         dietLogsByDate,
-        workoutVideos: WORKOUT_VIDEOS,
+        workoutVideos,
         workoutHistory,
         checklist,
         journalEntries,
+        helpRequests,
+        helpRequestsLoading,
+        helpRequestsError,
+        loadUserWorkspace,
         login,
-        loginWithGoogle,
-        startSignUp,
-        completeVerification,
+        registerAccount,
         selectRole,
         updateProfile,
         saveMeldInputs,
@@ -312,6 +574,9 @@ export function AppProvider({ children }) {
         logCompletedWorkout,
         toggleChecklistItem,
         addJournalEntry,
+        refreshHelpRequests,
+        createHelpRequest,
+        replyToHelpRequest,
       }}
     >
       {children}

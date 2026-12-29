@@ -1,18 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
+import { LoadingButton, LoadingLink } from "@/components/LoadingButton";
 import { Modal } from "@/components/Modal";
 import { useAppContext } from "@/context/AppContext";
+import { extractApiErrorMessage } from "@/lib/api";
 import {
   forgotPasswordSchema,
   loginSchema,
 } from "@/validators/auth.validator";
 
 /**
- * WEB01 — Staff Log in screen.
+ * WEB01 — Staff Log in screen wired to POST /api/auth/login.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -22,14 +23,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const [forgotOpen, setForgotOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetError, setResetError] = useState("");
   const [resetSent, setResetSent] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    setServerError("");
+
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -41,8 +47,15 @@ export default function LoginPage() {
     }
 
     setErrors({});
-    login(parsed.data);
-    router.push("/overview");
+    setSubmitting(true);
+    try {
+      await login(parsed.data);
+      router.push("/overview");
+    } catch (err) {
+      setServerError(extractApiErrorMessage(err, "Invalid email or password"));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleForgotSubmit(event) {
@@ -53,7 +66,11 @@ export default function LoginPage() {
       return;
     }
     setResetError("");
-    setResetSent(true);
+    setResetting(true);
+    window.setTimeout(() => {
+      setResetting(false);
+      setResetSent(true);
+    }, 350);
   }
 
   return (
@@ -61,6 +78,15 @@ export default function LoginPage() {
       <h2 className="text-[30px] font-bold tracking-tight text-[#0B0F19]">
         Log in
       </h2>
+
+      {serverError ? (
+        <div
+          role="alert"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {serverError}
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
@@ -78,6 +104,7 @@ export default function LoginPage() {
             onChange={(e) => {
               setEmail(e.target.value);
               if (errors.email) setErrors((p) => ({ ...p, email: undefined }));
+              if (serverError) setServerError("");
             }}
             placeholder="name@livfitcare.org"
             className="mt-1.5 h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15"
@@ -106,6 +133,7 @@ export default function LoginPage() {
                 setPassword(e.target.value);
                 if (errors.password)
                   setErrors((p) => ({ ...p, password: undefined }));
+                if (serverError) setServerError("");
               }}
               placeholder="Enter your password"
               className="h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 pr-16 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15"
@@ -126,22 +154,24 @@ export default function LoginPage() {
           ) : null}
         </div>
 
-        <button
+        <LoadingButton
           type="submit"
+          loading={submitting}
+          loadingText="Signing in..."
           className="mt-2 h-11 w-full cursor-pointer rounded-lg bg-[#05070F] text-sm font-semibold text-white transition-colors hover:bg-[#141926]"
         >
           Log in
-        </button>
+        </LoadingButton>
       </form>
 
       <div className="mt-5 space-y-2.5 text-sm">
         <p>
-          <Link
+          <LoadingLink
             href="/signup"
             className="font-medium text-[#1D4ED8] hover:underline"
           >
             New here? Sign up
-          </Link>
+          </LoadingLink>
         </p>
         <p>
           <button
@@ -164,8 +194,8 @@ export default function LoginPage() {
         title="Reset password"
         subtitle={
           resetSent
-            ? "If a staff account exists for that email, a reset link will be sent once backend email delivery is connected in Phase 4."
-            : "Enter your work email to receive a password reset link."
+            ? "Password reset email delivery is not configured on the backend yet. Please ask an Admin to assist with account access."
+            : "Enter your work email to request a password reset."
         }
         onClose={() => setForgotOpen(false)}
         maxWidthClass="max-w-[440px]"
@@ -212,12 +242,14 @@ export default function LoginPage() {
               >
                 Cancel
               </button>
-              <button
+              <LoadingButton
                 type="submit"
+                loading={resetting}
+                loadingText="Submitting..."
                 className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2 text-sm font-semibold text-white hover:bg-[#082A5E]"
               >
-                Send reset link
-              </button>
+                Submit request
+              </LoadingButton>
             </div>
           </form>
         )}

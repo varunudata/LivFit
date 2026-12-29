@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { LoadingButton } from "@/components/LoadingButton";
 import {
   ActivityLogModal,
   DailyTargetsModal,
@@ -110,13 +111,14 @@ export default function SettingsPage() {
                   <td className="px-5 py-4 text-[#0B0F19]">{row.setting}</td>
                   <td className="px-5 py-4 text-[#374151]">{row.controls}</td>
                   <td className="px-5 py-4">
-                    <button
+                    <LoadingButton
                       type="button"
+                      spinnerSize="xs"
                       onClick={() => openModal(row.key)}
                       className="cursor-pointer font-medium text-[#0B0F19] hover:text-[#0B3575] hover:underline"
                     >
                       {row.action}
-                    </button>
+                    </LoadingButton>
                   </td>
                 </tr>
               ))}
@@ -131,13 +133,17 @@ export default function SettingsPage() {
           open
           profile={staffProfile}
           onClose={() => setActiveModal(null)}
-          onSave={(data) => {
-            updateStaffProfile(data);
-            setActiveModal(null);
-            showToast("Profile updated.");
+          onSave={async (data) => {
+            try {
+              await updateStaffProfile(data);
+              setActiveModal(null);
+              showToast("Profile updated.");
+            } catch (err) {
+              showToast(err?.response?.data?.message || "Failed to update profile.");
+            }
           }}
-          onLogout={() => {
-            logout();
+          onLogout={async () => {
+            await logout();
             router.replace("/login");
           }}
         />
@@ -149,13 +155,21 @@ export default function SettingsPage() {
           open
           members={staffMembers}
           onClose={() => setActiveModal(null)}
-          onInvite={(data) => {
-            inviteStaffMember(data);
-            showToast(`Invitation created for ${data.fullName}.`);
+          onInvite={async (data) => {
+            try {
+              await inviteStaffMember(data);
+              showToast(`Staff account created for ${data.fullName}.`);
+            } catch (err) {
+              showToast(err?.response?.data?.message || "Failed to create staff account.");
+            }
           }}
-          onRemove={(memberId) => {
-            removeStaffMember(memberId);
-            showToast("Staff member removed.");
+          onRemove={async (memberId) => {
+            try {
+              await removeStaffMember(memberId);
+              showToast("Staff account deactivated.");
+            } catch (err) {
+              showToast(err?.response?.data?.message || "Failed to remove staff account.");
+            }
           }}
         />
       ) : null}
@@ -166,10 +180,14 @@ export default function SettingsPage() {
           open
           targets={dailyTargets}
           onClose={() => setActiveModal(null)}
-          onSave={(data) => {
-            updateDailyTargets(data);
-            setActiveModal(null);
-            showToast("Default daily targets saved.");
+          onSave={async (data) => {
+            try {
+              await updateDailyTargets(data);
+              setActiveModal(null);
+              showToast("Default daily targets saved.");
+            } catch (err) {
+              showToast(err?.response?.data?.message || "Failed to save targets.");
+            }
           }}
         />
       ) : null}
@@ -180,10 +198,14 @@ export default function SettingsPage() {
           open
           prefs={notificationPrefs}
           onClose={() => setActiveModal(null)}
-          onSave={(data) => {
-            updateNotificationPrefs(data);
-            setActiveModal(null);
-            showToast("Notification preferences updated.");
+          onSave={async (data) => {
+            try {
+              await updateNotificationPrefs(data);
+              setActiveModal(null);
+              showToast("Notification preferences updated.");
+            } catch (err) {
+              showToast(err?.response?.data?.message || "Failed to save preferences.");
+            }
           }}
         />
       ) : null}

@@ -1,23 +1,35 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../../utils/theme";
 
 /**
  * Quick manual workout log screen linked from the persistent BottomNavBar ("Upload workout").
  */
 export function UploadWorkoutScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const { logCompletedWorkout } = useAppContext();
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const isMountedRef = useRef(true);
 
-  function handleSubmit() {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleSubmit() {
+    if (submitting) return;
     const mins = Number(minutes);
     if (!title.trim() || !Number.isFinite(mins) || mins <= 0) {
       setError("Enter a workout title and positive duration in minutes.");
@@ -25,19 +37,32 @@ export function UploadWorkoutScreen({ navigation }) {
     }
 
     setError("");
-    logCompletedWorkout({
-      id: `custom-${Date.now()}`,
-      title: title.trim(),
-      category: "UPPER_BODY",
-      durationMinutes: Math.round(mins),
-      estimatedCalories: Math.round(mins * 6),
-      exercises: 1,
-      sets: 1,
-      intensity: "EASY",
-    });
-    setSubmitted(true);
-    setTitle("");
-    setMinutes("");
+    setSubmitting(true);
+    try {
+      await logCompletedWorkout({
+        id: `custom-${Date.now()}`,
+        title: title.trim(),
+        category: "UPPER_BODY",
+        durationMinutes: Math.round(mins),
+        estimatedCalories: Math.round(mins * 6),
+        exercises: 1,
+        sets: 1,
+        intensity: "EASY",
+      });
+      if (isMountedRef.current) {
+        setSubmitted(true);
+        setTitle("");
+        setMinutes("");
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setError("Could not log workout. Please try again.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
+    }
   }
 
   return (
@@ -151,6 +176,8 @@ export function UploadWorkoutScreen({ navigation }) {
 
           <GradientButton
             title="Log workout"
+            loadingTitle="Logging..."
+            loading={submitting}
             variant="black"
             onPress={handleSubmit}
             style={{ marginTop: 16 }}
@@ -158,8 +185,14 @@ export function UploadWorkoutScreen({ navigation }) {
 
           <GradientButton
             title="View progress"
+            loadingTitle="Opening..."
+            loading={navigatingKey === "WorkoutProgress"}
             variant="navySolid"
-            onPress={() => navigation.navigate("WorkoutProgress")}
+            onPress={() =>
+              navigateWithLoading("WorkoutProgress", () =>
+                navigation.navigate("WorkoutProgress"),
+              )
+            }
             style={{ marginTop: 12 }}
           />
         </View>

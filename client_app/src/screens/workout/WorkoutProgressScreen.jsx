@@ -8,6 +8,7 @@ import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SegmentedTabs } from "../../components/SegmentedTabs";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { formatDateKey, shiftDateKey } from "../../data/mockFoods";
 import { CARD_SURFACE, COLORS, SHADOWS } from "../../utils/theme";
 import {
@@ -46,6 +47,7 @@ function formatWeekRangeLabel(weekKeys) {
  * 17-WB06 (Daily), 18-WB07 (Weekly), 19-WB08 (Monthly) — My progress screen.
  */
 export function WorkoutProgressScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const { workoutHistory, workoutGoals } = useAppContext();
   const todayDate = new Date();
   const todayKey = formatDateKey(todayDate);
@@ -353,8 +355,12 @@ export function WorkoutProgressScreen({ navigation }) {
 
             <GradientButton
               title="Back to workouts"
+              loadingTitle="Going back..."
+              loading={navigatingKey === "Back"}
               variant="black"
-              onPress={() => navigation.goBack()}
+              onPress={() =>
+                navigateWithLoading("Back", () => navigation.goBack())
+              }
               style={{ marginTop: 20 }}
             />
           </View>

@@ -3,6 +3,7 @@ import { Modal, Pressable, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS, SERIF_FONT, SHADOWS } from "../utils/theme";
+import { LoadingTouchable } from "./LoadingTouchable";
 
 const FILTER_SECTIONS = [
   {
@@ -188,13 +189,18 @@ export function WorkoutFilterModal({ visible, filters, onApply, onClose }) {
                 marginTop: 4,
               }}
             >
-              <Pressable onPress={handleReset} style={{ paddingVertical: 6 }}>
+              <LoadingTouchable
+                spinnerColor={COLORS.navy}
+                onPress={handleReset}
+                style={{ paddingVertical: 6 }}
+              >
                 <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.navy }}>
                   Clear all
                 </Text>
-              </Pressable>
+              </LoadingTouchable>
 
-              <Pressable
+              <LoadingTouchable
+                spinnerColor="#15803D"
                 onPress={() => onApply(draft)}
                 accessibilityLabel="Apply filters"
                 style={[
@@ -224,7 +230,7 @@ export function WorkoutFilterModal({ visible, filters, onApply, onClose }) {
                 >
                   Apply
                 </Text>
-              </Pressable>
+              </LoadingTouchable>
             </View>
           </LinearGradient>
         </View>

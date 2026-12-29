@@ -15,9 +15,32 @@ function getRequestMetadata(req) {
   };
 }
 
+function isMobileClient(req) {
+  return req.headers["x-client-platform"] === "mobile";
+}
+
 function getRefreshTokenFromRequest(req) {
   const cookies = parseCookies(req.headers.cookie);
-  return cookies[REFRESH_TOKEN_COOKIE_NAME] ?? null;
+  if (cookies[REFRESH_TOKEN_COOKIE_NAME]) {
+    return cookies[REFRESH_TOKEN_COOKIE_NAME];
+  }
+  if (isMobileClient(req) && typeof req.body?.refreshToken === "string") {
+    return req.body.refreshToken;
+  }
+  return null;
+}
+
+function buildAuthPayload(req, result) {
+  const payload = {
+    user: result.user,
+    accessToken: result.accessToken,
+  };
+  // Web receives refresh tokens strictly in HttpOnly cookies.
+  // Native mobile receives the refresh token in JSON to store in expo-secure-store.
+  if (isMobileClient(req)) {
+    payload.refreshToken = result.refreshToken;
+  }
+  return payload;
 }
 
 export async function register(req, res) {
@@ -35,11 +58,28 @@ export async function register(req, res) {
   sendSuccess(
     res,
     201,
-    {
-      user: result.user,
-      accessToken: result.accessToken,
-    },
+    buildAuthPayload(req, result),
     "Account registered successfully",
+  );
+}
+
+export async function registerStaff(req, res) {
+  const result = await authService.registerStaffUser(
+    req.validated.body,
+    getRequestMetadata(req),
+  );
+
+  res.cookie(
+    REFRESH_TOKEN_COOKIE_NAME,
+    result.refreshToken,
+    getRefreshTokenCookieOptions(result.refreshTokenExpiresAt),
+  );
+
+  sendSuccess(
+    res,
+    201,
+    buildAuthPayload(req, result),
+    "Staff account registered successfully",
   );
 }
 
@@ -58,10 +98,7 @@ export async function login(req, res) {
   sendSuccess(
     res,
     200,
-    {
-      user: result.user,
-      accessToken: result.accessToken,
-    },
+    buildAuthPayload(req, result),
     "Login successful",
   );
 }
@@ -81,10 +118,7 @@ export async function refresh(req, res) {
       getRefreshTokenCookieOptions(result.refreshTokenExpiresAt),
     );
 
-    sendSuccess(res, 200, {
-      user: result.user,
-      accessToken: result.accessToken,
-    });
+    sendSuccess(res, 200, buildAuthPayload(req, result));
   } catch (err) {
     res.clearCookie(
       REFRESH_TOKEN_COOKIE_NAME,
@@ -115,6 +149,11 @@ export async function logoutAll(req, res) {
   );
 
   sendSuccess(res, 200, undefined, "Logged out of all sessions");
+}
+
+export async function changePassword(req, res) {
+  await authService.changePassword(req.user.id, req.validated.body);
+  sendSuccess(res, 200, undefined, "Password updated successfully");
 }
 
 export async function getCurrentUser(req, res) {

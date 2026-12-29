@@ -5,12 +5,15 @@ import { BottomNavBar } from "../../components/BottomNavBar";
 import { BrandLogo } from "../../components/BrandLogo";
 import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { COLORS, SERIF_FONT } from "../../utils/theme";
 
 /**
  * 14-WB01 — Workout Buddy Menu screen.
  */
 export function WorkoutMenuScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
+
   return (
     <ScreenBackground edges={["top"]}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
@@ -54,6 +57,8 @@ export function WorkoutMenuScreen({ navigation }) {
           <GradientButton
             title="Start Workout"
             variant="workoutCard"
+            loading={navigatingKey === "WorkoutLibrary"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "WorkoutLibrary")}
             icon={
               <MaterialCommunityIcons
                 name="dumbbell"
@@ -61,12 +66,18 @@ export function WorkoutMenuScreen({ navigation }) {
                 color="#475569"
               />
             }
-            onPress={() => navigation.navigate("WorkoutLibrary")}
+            onPress={() =>
+              navigateWithLoading("WorkoutLibrary", () =>
+                navigation.navigate("WorkoutLibrary"),
+              )
+            }
           />
 
           <GradientButton
             title="Checklist"
             variant="workoutCard"
+            loading={navigatingKey === "WorkoutChecklist"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "WorkoutChecklist")}
             icon={
               <MaterialCommunityIcons
                 name="clipboard-check-outline"
@@ -74,12 +85,18 @@ export function WorkoutMenuScreen({ navigation }) {
                 color="#475569"
               />
             }
-            onPress={() => navigation.navigate("WorkoutChecklist")}
+            onPress={() =>
+              navigateWithLoading("WorkoutChecklist", () =>
+                navigation.navigate("WorkoutChecklist"),
+              )
+            }
           />
 
           <GradientButton
             title="Dos and Don'ts"
             variant="workoutCard"
+            loading={navigatingKey === "WorkoutGuidelines"}
+            disabled={Boolean(navigatingKey && navigatingKey !== "WorkoutGuidelines")}
             icon={
               <MaterialCommunityIcons
                 name="bookshelf"
@@ -87,7 +104,11 @@ export function WorkoutMenuScreen({ navigation }) {
                 color="#475569"
               />
             }
-            onPress={() => navigation.navigate("WorkoutGuidelines")}
+            onPress={() =>
+              navigateWithLoading("WorkoutGuidelines", () =>
+                navigation.navigate("WorkoutGuidelines"),
+              )
+            }
           />
         </View>
       </View>

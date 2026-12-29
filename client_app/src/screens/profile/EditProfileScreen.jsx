@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Image,
   Pressable,
@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { BrandLogo } from "../../components/BrandLogo";
 import { GradientButton } from "../../components/GradientButton";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { MeldCalculatorModal } from "../../components/MeldCalculatorModal";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { useAppContext } from "../../context/AppContext";
@@ -18,7 +19,6 @@ import { APP_IMAGES } from "../../utils/assets";
 import {
   canAccessMeldCalculator,
   getRoleLabel,
-  ROLES,
 } from "../../utils/roleAccess";
 import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../../utils/theme";
 import { editProfileSchema } from "../../validators/profile.validator";
@@ -27,7 +27,7 @@ import { editProfileSchema } from "../../validators/profile.validator";
  * 20-PR01 — Edit Profile screen + MELD Calculator modal (Recipient-only).
  */
 export function EditProfileScreen({ navigation }) {
-  const { user, updateProfile, selectRole, saveMeldInputs, logout } =
+  const { user, updateProfile, saveMeldInputs, logout } =
     useAppContext();
 
   const [fullName, setFullName] = useState(user?.fullName || "");
@@ -38,10 +38,21 @@ export function EditProfileScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [savedBanner, setSavedBanner] = useState("");
   const [meldVisible, setMeldVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const isRecipient = canAccessMeldCalculator(user?.role);
 
-  function handleSaveProfile() {
+  async function handleSaveProfile() {
+    if (saving) return;
     const parsed = editProfileSchema.safeParse({
       fullName,
       phone,
@@ -60,8 +71,35 @@ export function EditProfileScreen({ navigation }) {
     }
 
     setErrors({});
-    updateProfile(parsed.data);
-    setSavedBanner("Profile changes saved locally.");
+    setSaving(true);
+    try {
+      await updateProfile(parsed.data);
+      if (isMountedRef.current) {
+        setSavedBanner("Profile saved to LivFit server.");
+      }
+    } catch {
+      if (isMountedRef.current) {
+        setSavedBanner("Failed to save profile. Please try again.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
+    }
+  }
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      // Clear local session regardless
+    } finally {
+      if (isMountedRef.current) {
+        setLoggingOut(false);
+      }
+    }
   }
 
   return (
@@ -87,14 +125,18 @@ export function EditProfileScreen({ navigation }) {
         >
           <Ionicons name="chevron-back" size={24} color={COLORS.navy} />
         </Pressable>
-        <Pressable
-          onPress={logout}
+        <LoadingTouchable
+          loading={loggingOut}
+          loadingText="Logging out..."
+          spinnerColor="#DC2626"
+          textStyle={{ fontSize: 13, fontWeight: "700", color: "#DC2626" }}
+          onPress={handleLogout}
           style={{ paddingHorizontal: 8, paddingVertical: 6 }}
         >
           <Text style={{ fontSize: 13, fontWeight: "700", color: "#DC2626" }}>
             Log out
           </Text>
-        </Pressable>
+        </LoadingTouchable>
       </View>
 
       <ScrollView
@@ -324,7 +366,7 @@ export function EditProfileScreen({ navigation }) {
           <View>
             <Text
               style={{
-                marginBottom: 8,
+                marginBottom: 6,
                 fontSize: 13,
                 fontWeight: "600",
                 color: COLORS.slate,
@@ -332,40 +374,39 @@ export function EditProfileScreen({ navigation }) {
             >
               Account role
             </Text>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {[ROLES.DONOR, ROLES.RECIPIENT].map((roleOption) => {
-                const active = user?.role === roleOption;
-                return (
-                  <Pressable
-                    key={roleOption}
-                    onPress={() => {
-                      selectRole(roleOption);
-                      setMeldVisible(false);
-                    }}
-                    style={{
-                      flex: 1,
-                      height: 42,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: active ? COLORS.navy : COLORS.inputBorder,
-                      backgroundColor: active ? COLORS.navy : "#FFFFFF",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "700",
-                        color: active ? "#FFFFFF" : COLORS.slate,
-                      }}
-                    >
-                      {getRoleLabel(roleOption)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View
+              style={{
+                height: 46,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                borderRadius: 12,
+                backgroundColor: "#F1F5F9",
+                paddingHorizontal: 14,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: "700",
+                  color: COLORS.navy,
+                }}
+              >
+                {getRoleLabel(user?.role)}
+              </Text>
+              <Ionicons name="lock-closed-outline" size={16} color={COLORS.muted} />
             </View>
+            <Text
+              style={{
+                marginTop: 6,
+                fontSize: 12,
+                lineHeight: 17,
+                color: COLORS.muted,
+              }}
+            >
+              Account role is locked after onboarding. Contact your LIVfit Care
+              team if a correction is needed.
+            </Text>
           </View>
         </View>
 
@@ -472,6 +513,9 @@ export function EditProfileScreen({ navigation }) {
         <View style={{ marginTop: 22, alignItems: "center" }}>
           <GradientButton
             title="SAVE"
+            loadingTitle="SAVING..."
+            loading={saving}
+            disabled={loggingOut}
             variant="black"
             onPress={handleSaveProfile}
             style={{ width: 200 }}
@@ -485,8 +529,8 @@ export function EditProfileScreen({ navigation }) {
         <MeldCalculatorModal
           visible={meldVisible}
           initialValues={user?.savedMeldInputs}
-          onSave={(vals) => {
-            saveMeldInputs(vals);
+          onSave={async (vals) => {
+            await saveMeldInputs(vals);
           }}
           onClose={() => setMeldVisible(false)}
         />

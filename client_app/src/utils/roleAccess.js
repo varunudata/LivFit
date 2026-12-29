@@ -11,6 +11,16 @@ export function canAccessMeldCalculator(role) {
   return role === ROLES.RECIPIENT;
 }
 
+/**
+ * Persisted onboarding check: Donors/Recipients must pick their initial role
+ * once until the backend locks `roleSelectedAt`.
+ */
+export function needsInitialRoleSelection(user) {
+  if (!user) return false;
+  const isPatient = user.role === ROLES.DONOR || user.role === ROLES.RECIPIENT;
+  return isPatient && !user.roleSelectedAt;
+}
+
 export function getRoleLabel(role) {
   if (role === ROLES.DONOR) return "Donor";
   if (role === ROLES.RECIPIENT) return "Recipient";

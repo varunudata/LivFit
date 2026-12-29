@@ -16,7 +16,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AntDesign, Ionicons } from "@expo/vector-icons";
 import { BrandLogo } from "../../components/BrandLogo";
 import { GradientButton } from "../../components/GradientButton";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
+import { extractApiErrorMessage } from "../../services/api";
 import {
   CANVAS_GRADIENT,
   CARD_SURFACE,
@@ -31,17 +34,22 @@ import { loginSchema } from "../../validators/auth.validator";
  * 02-AUTH02 — Log in screen.
  */
 export function LoginScreen({ navigation }) {
-  const { login, loginWithGoogle } = useAppContext();
+  const { login } = useAppContext();
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [forgotVisible, setForgotVisible] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [resetSent, setResetSent] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
-  function handleLogin() {
+  async function handleLogin() {
+    setServerError("");
     const parsed = loginSchema.safeParse({ email, password, rememberMe });
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
@@ -53,12 +61,31 @@ export function LoginScreen({ navigation }) {
     }
 
     setErrors({});
-    login(parsed.data);
+    setSubmitting(true);
+    try {
+      await login(parsed.data);
+    } catch (err) {
+      setServerError(
+        extractApiErrorMessage(err, "Invalid email or password."),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleGooglePress() {
+    setServerError(
+      "Google OAuth is not configured yet. Please sign in with your email and password.",
+    );
   }
 
   function handleSendReset() {
-    if (!resetEmail.trim() || !resetEmail.includes("@")) return;
-    setResetSent(true);
+    if (!resetEmail.trim() || !resetEmail.includes("@") || resetting) return;
+    setResetting(true);
+    setTimeout(() => {
+      setResetting(false);
+      setResetSent(true);
+    }, 300);
   }
 
   return (
@@ -118,9 +145,10 @@ export function LoginScreen({ navigation }) {
               Enter your email and password to log in
             </Text>
 
-            <TouchableOpacity
+            <LoadingTouchable
               activeOpacity={0.86}
-              onPress={loginWithGoogle}
+              spinnerColor={COLORS.navy}
+              onPress={handleGooglePress}
               style={[
                 {
                   marginTop: 24,
@@ -145,7 +173,7 @@ export function LoginScreen({ navigation }) {
               >
                 Continue with Google
               </Text>
-            </TouchableOpacity>
+            </LoadingTouchable>
 
             <View
               style={{
@@ -294,9 +322,29 @@ export function LoginScreen({ navigation }) {
               </Pressable>
             </View>
 
+            {serverError ? (
+              <View
+                style={{
+                  marginTop: 14,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: "#FECACA",
+                  backgroundColor: "#FEF2F2",
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text style={{ fontSize: 12.5, color: "#B91C1C", textAlign: "center" }}>
+                  {serverError}
+                </Text>
+              </View>
+            ) : null}
+
             <GradientButton
               title="Log In"
+              loadingTitle="Signing in..."
               variant="black"
+              loading={submitting}
               onPress={handleLogin}
               style={{ marginTop: 22 }}
             />
@@ -312,11 +360,19 @@ export function LoginScreen({ navigation }) {
               <Text style={{ fontSize: 13, color: COLORS.muted }}>
                 Don't have an account?{" "}
               </Text>
-              <Pressable onPress={() => navigation.navigate("SignUp")}>
+              <LoadingTouchable
+                spinnerColor="#3B82F6"
+                loading={navigatingKey === "SignUp"}
+                onPress={() =>
+                  navigateWithLoading("SignUp", () =>
+                    navigation.navigate("SignUp"),
+                  )
+                }
+              >
                 <Text style={{ fontSize: 13, fontWeight: "700", color: "#3B82F6" }}>
                   Sign Up
                 </Text>
-              </Pressable>
+              </LoadingTouchable>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -406,7 +462,11 @@ export function LoginScreen({ navigation }) {
                 </Text>
               </Pressable>
               {!resetSent ? (
-                <Pressable
+                <LoadingTouchable
+                  loading={resetting}
+                  loadingText="Sending..."
+                  spinnerColor="#FFFFFF"
+                  textStyle={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}
                   onPress={handleSendReset}
                   style={{
                     borderRadius: 12,
@@ -418,7 +478,7 @@ export function LoginScreen({ navigation }) {
                   <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>
                     Send link
                   </Text>
-                </Pressable>
+                </LoadingTouchable>
               ) : null}
             </View>
           </View>

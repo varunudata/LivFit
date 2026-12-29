@@ -5,15 +5,16 @@ import {
   ScrollView,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { WorkoutFilterModal } from "../../components/WorkoutFilterModal";
 import { WorkoutVideoModal } from "../../components/WorkoutVideoModal";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { WORKOUT_CATEGORIES } from "../../data/mockWorkouts";
 import { APP_IMAGES } from "../../utils/assets";
 import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../../utils/theme";
@@ -29,6 +30,7 @@ import {
  * - 16-1-WB05 (Workout completed celebration overlay)
  */
 export function WorkoutLibraryScreen({ navigation }) {
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const {
     user,
     workoutVideos,
@@ -90,14 +92,20 @@ export function WorkoutLibraryScreen({ navigation }) {
               This week: {streak.completedCount} of {workoutGoals.weeklyWorkouts}{" "}
               workouts
             </Text>
-            <Pressable
-              onPress={() => navigation.navigate("WorkoutProgress")}
+            <LoadingTouchable
+              spinnerColor={COLORS.navy}
+              loading={navigatingKey === "WorkoutProgress"}
+              onPress={() =>
+                navigateWithLoading("WorkoutProgress", () =>
+                  navigation.navigate("WorkoutProgress"),
+                )
+              }
               style={{ paddingVertical: 2 }}
             >
               <Text style={{ fontSize: 14, fontWeight: "600", color: COLORS.ink }}>
                 Progress ›
               </Text>
-            </Pressable>
+            </LoadingTouchable>
           </View>
 
           <View
@@ -174,8 +182,9 @@ export function WorkoutLibraryScreen({ navigation }) {
             ]}
           />
 
-          <TouchableOpacity
+          <LoadingTouchable
             activeOpacity={0.86}
+            spinnerColor="#FFFFFF"
             onPress={() => setFiltersVisible(true)}
             style={[
               {
@@ -192,7 +201,7 @@ export function WorkoutLibraryScreen({ navigation }) {
             <Text style={{ fontSize: 14, fontWeight: "800", color: "#FFFFFF" }}>
               Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
             </Text>
-          </TouchableOpacity>
+          </LoadingTouchable>
         </View>
 
         {/* Active filter summary chip */}
@@ -421,7 +430,9 @@ export function WorkoutLibraryScreen({ navigation }) {
         visible={Boolean(selectedVideo)}
         video={selectedVideo}
         userName={user?.fullName}
-        onMarkDone={(video) => logCompletedWorkout(video)}
+        onMarkDone={async (video) => {
+          await logCompletedWorkout(video);
+        }}
         onViewProgress={() => navigation.navigate("WorkoutProgress")}
         onClose={() => setSelectedVideo(null)}
       />

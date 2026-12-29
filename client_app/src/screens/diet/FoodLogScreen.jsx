@@ -7,13 +7,14 @@ import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAppContext } from "../../context/AppContext";
 import { formatDateKey, MEAL_SLOTS } from "../../data/mockFoods";
-import { computeDayTotals } from "../../utils/dietCalculations";
+import { buildFoodMap, computeDayTotals } from "../../utils/dietCalculations";
 
 /**
  * 10-DT02 — Food log, today (redesigned).
  */
 export function FoodLogScreen({ navigation }) {
   const {
+    foodLibrary,
     nutritionTargets,
     getDayMeals,
     updateMealItemQuantity,
@@ -22,8 +23,9 @@ export function FoodLogScreen({ navigation }) {
   } = useAppContext();
 
   const todayKey = formatDateKey(new Date());
+  const foodMap = buildFoodMap(foodLibrary);
   const dayMeals = getDayMeals(todayKey);
-  const dayTotals = computeDayTotals(dayMeals);
+  const dayTotals = computeDayTotals(dayMeals, foodMap);
 
   return (
     <ScreenBackground>
@@ -47,6 +49,7 @@ export function FoodLogScreen({ navigation }) {
             key={slot.key}
             title={slot.label}
             items={dayMeals[slot.key] || []}
+            foodLibrary={foodLibrary}
             onChangeFood={(itemId, foodId) =>
               changeMealItemFood(todayKey, slot.key, itemId, foodId)
             }

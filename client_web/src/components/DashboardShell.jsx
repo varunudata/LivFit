@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LoadingLink, Spinner } from "@/components/LoadingButton";
 import { useAppContext } from "@/context/AppContext";
 
 export function DashboardShell({ title, children }) {
@@ -19,13 +20,26 @@ export function DashboardShell({ title, children }) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [navState, setNavState] = useState({ href: null, fromPath: null });
   const notifRef = useRef(null);
+  const navTimerRef = useRef(null);
+
+  const navigatingHref =
+    navState.href && navState.fromPath === pathname ? navState.href : null;
 
   useEffect(() => {
     if (isHydrated && !isAuthenticated) {
       router.replace("/login");
     }
   }, [isHydrated, isAuthenticated, router]);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) {
+        window.clearTimeout(navTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -38,6 +52,21 @@ export function DashboardShell({ title, children }) {
     }
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [notifOpen]);
+
+  function startNav(href, onNavigate) {
+    if (typeof onNavigate === "function") {
+      onNavigate();
+    }
+    if (href !== pathname) {
+      setNavState({ href, fromPath: pathname });
+      if (navTimerRef.current) {
+        window.clearTimeout(navTimerRef.current);
+      }
+      navTimerRef.current = window.setTimeout(() => {
+        setNavState({ href: null, fromPath: null });
+      }, 1500);
+    }
+  }
 
   const navItems = [
     { href: "/overview", label: "Overview" },
@@ -57,14 +86,15 @@ export function DashboardShell({ title, children }) {
     { href: "/settings", label: "Settings" },
   ];
 
-  const openRequestsList = helpRequests.filter((r) => r.status === "open");
+  const openRequestsList = helpRequests.filter((r) => r.statusLower === "open");
   const unreadThreadsList = threads.filter((t) => t.unread);
 
   if (!isHydrated || !isAuthenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F2F5FB]">
-        <div className="text-sm font-medium text-[#475569]">
-          Loading LIVfit Care...
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#475569]">
+          <Spinner size="md" className="text-[#0B3575]" />
+          <span>Loading LIVfit Care...</span>
         </div>
       </div>
     );
@@ -77,18 +107,21 @@ export function DashboardShell({ title, children }) {
           const isActive = item.matchPrefix
             ? pathname.startsWith(item.matchPrefix)
             : pathname === item.href;
+          const isLoadingItem = navigatingHref === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              onClick={onNavigate}
-              className={`block rounded-xl px-4 py-3 text-[14.5px] transition-colors ${
+              onClick={() => startNav(item.href, onNavigate)}
+              aria-busy={isLoadingItem || undefined}
+              className={`flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-[14.5px] transition-colors ${
                 isActive
                   ? "bg-white font-semibold text-[#0B3575] shadow-sm"
                   : "font-medium text-white/95 hover:bg-white/10"
               }`}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {isLoadingItem ? <Spinner size="xs" /> : null}
             </Link>
           );
         })}
@@ -102,6 +135,7 @@ export function DashboardShell({ title, children }) {
       <aside className="hidden w-[244px] shrink-0 flex-col bg-[#0B3575] px-4 py-6 lg:flex">
         <Link
           href="/overview"
+          onClick={() => startNav("/overview")}
           className="px-3 text-[20px] font-bold tracking-tight text-white"
         >
           LIVfit Care
@@ -121,7 +155,7 @@ export function DashboardShell({ title, children }) {
             <div className="flex items-center justify-between px-2">
               <Link
                 href="/overview"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => startNav("/overview", () => setMobileMenuOpen(false))}
                 className="text-[20px] font-bold tracking-tight text-white"
               >
                 LIVfit Care
@@ -196,13 +230,13 @@ export function DashboardShell({ title, children }) {
                   <span className="text-sm font-bold text-[#0B0F19]">
                     Notifications
                   </span>
-                  <Link
+                  <LoadingLink
                     href="/help-requests"
                     onClick={() => setNotifOpen(false)}
                     className="text-xs font-semibold text-[#1D4ED8] hover:underline"
                   >
                     View all
-                  </Link>
+                  </LoadingLink>
                 </div>
 
                 {openRequestsList.length === 0 && unreadThreadsList.length === 0 ? (
@@ -212,11 +246,12 @@ export function DashboardShell({ title, children }) {
                 ) : (
                   <div className="mt-2.5 max-h-64 space-y-2 overflow-y-auto">
                     {openRequestsList.map((req) => (
-                      <Link
+                      <LoadingLink
                         key={req.id}
                         href={`/messages?user=${req.userId}`}
                         onClick={() => setNotifOpen(false)}
-                        className="block rounded-xl bg-[#F2F5FB] px-3 py-2.5 transition-colors hover:bg-[#E4EBF7]"
+                        showSpinnerOnRight
+                        className="flex w-full flex-col items-stretch gap-0 rounded-xl bg-[#F2F5FB] px-3 py-2.5 transition-colors hover:bg-[#E4EBF7]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-[#0B0F19]">
@@ -229,14 +264,15 @@ export function DashboardShell({ title, children }) {
                         <p className="mt-0.5 text-xs text-[#374151]">
                           {req.request}
                         </p>
-                      </Link>
+                      </LoadingLink>
                     ))}
                     {unreadThreadsList.map((t) => (
-                      <Link
+                      <LoadingLink
                         key={t.id}
                         href={`/messages?user=${t.userId}`}
                         onClick={() => setNotifOpen(false)}
-                        className="block rounded-xl border border-[#EDF1F7] px-3 py-2.5 transition-colors hover:bg-[#F2F5FB]"
+                        showSpinnerOnRight
+                        className="flex w-full flex-col items-stretch gap-0 rounded-xl border border-[#EDF1F7] px-3 py-2.5 transition-colors hover:bg-[#F2F5FB]"
                       >
                         <span className="text-xs font-semibold text-[#0B3575]">
                           {t.userName} · New message
@@ -244,7 +280,7 @@ export function DashboardShell({ title, children }) {
                         <p className="mt-0.5 truncate text-xs text-[#374151]">
                           {t.preview}
                         </p>
-                      </Link>
+                      </LoadingLink>
                     ))}
                   </div>
                 )}

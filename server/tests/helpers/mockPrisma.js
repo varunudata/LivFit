@@ -56,11 +56,13 @@ export function createMockPrisma() {
   const state = {
     users: new Map(),
     refreshTokens: new Map(),
+    roleChangeAudits: [],
   };
 
   function reset() {
     state.users.clear();
     state.refreshTokens.clear();
+    state.roleChangeAudits.length = 0;
   }
 
   function seedUser({
@@ -69,6 +71,7 @@ export function createMockPrisma() {
     passwordHash,
     role = "RECIPIENT",
     status = "ACTIVE",
+    roleSelectedAt = new Date(),
     firstName = "Test",
     lastName = "User",
   }) {
@@ -79,6 +82,7 @@ export function createMockPrisma() {
       passwordHash,
       role,
       status,
+      roleSelectedAt,
       lastLoginAt: null,
       createdAt: now,
       updatedAt: now,
@@ -119,6 +123,18 @@ export function createMockPrisma() {
 
     async $transaction(callback) {
       return callback(client);
+    },
+
+    careAssignment: {
+      async count() {
+        return 0;
+      },
+      async findMany() {
+        return [];
+      },
+      async findFirst() {
+        return null;
+      },
     },
 
     user: {
@@ -176,6 +192,7 @@ export function createMockPrisma() {
           passwordHash: data.passwordHash,
           role: data.role ?? "RECIPIENT",
           status: data.status ?? "ACTIVE",
+          roleSelectedAt: data.roleSelectedAt ?? null,
           lastLoginAt: data.lastLoginAt ?? null,
           createdAt: now,
           updatedAt: now,
@@ -221,6 +238,12 @@ export function createMockPrisma() {
         if (data.lastLoginAt !== undefined) {
           user.lastLoginAt = data.lastLoginAt;
         }
+        if (data.role !== undefined) {
+          user.role = data.role;
+        }
+        if (data.roleSelectedAt !== undefined) {
+          user.roleSelectedAt = data.roleSelectedAt;
+        }
         if (data.status !== undefined) {
           user.status = data.status;
         }
@@ -232,6 +255,41 @@ export function createMockPrisma() {
         user.updatedAt = new Date();
 
         return projectObject(user, select);
+      },
+
+      async updateMany({ where, data }) {
+        let count = 0;
+        for (const user of state.users.values()) {
+          if (matchesWhere(user, where)) {
+            if (data.role !== undefined) user.role = data.role;
+            if (data.roleSelectedAt !== undefined) {
+              user.roleSelectedAt = data.roleSelectedAt;
+            }
+            if (data.status !== undefined) user.status = data.status;
+            user.updatedAt = new Date();
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+
+    roleChangeAudit: {
+      async create({ data }) {
+        const entry = {
+          id: crypto.randomUUID(),
+          adminId: data.adminId,
+          targetUserId: data.targetUserId,
+          oldRole: data.oldRole,
+          newRole: data.newRole,
+          reason: data.reason ?? null,
+          createdAt: new Date(),
+        };
+        state.roleChangeAudits.push(entry);
+        return structuredClone(entry);
+      },
+      async findMany() {
+        return structuredClone(state.roleChangeAudits);
       },
     },
 

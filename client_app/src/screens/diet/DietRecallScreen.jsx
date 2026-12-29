@@ -10,6 +10,7 @@ import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SegmentedTabs } from "../../components/SegmentedTabs";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import {
   FOOD_BY_ID,
   formatDateKey,
@@ -17,6 +18,7 @@ import {
   shiftDateKey,
 } from "../../data/mockFoods";
 import {
+  buildFoodMap,
   computeDayTotals,
   computeMealTotals,
   computePeriodDietSummary,
@@ -52,7 +54,9 @@ function formatWeekRangeLabel(weekKeys) {
  * 11-0-DT03 (Daily), 12-DT04 (Weekly), 13-DT05 (Monthly) — Diet Recall screen.
  */
 export function DietRecallScreen({ navigation }) {
-  const { dietLogsByDate, nutritionTargets, getDayMeals } = useAppContext();
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
+  const { foodLibrary, dietLogsByDate, nutritionTargets, getDayMeals } = useAppContext();
+  const foodMap = buildFoodMap(foodLibrary);
   const todayDate = new Date();
   const todayKey = formatDateKey(todayDate);
 
@@ -67,13 +71,13 @@ export function DietRecallScreen({ navigation }) {
   });
 
   const dayMeals = getDayMeals(selectedDateKey);
-  const dayTotals = computeDayTotals(dayMeals);
+  const dayTotals = computeDayTotals(dayMeals, foodMap);
 
   const weekKeys = getWeekDateKeys(weekAnchorKey);
-  const weeklySummary = computePeriodDietSummary(dietLogsByDate, weekKeys);
+  const weeklySummary = computePeriodDietSummary(dietLogsByDate, weekKeys, foodMap);
 
   const monthKeys = getMonthDateKeys(monthCursor.year, monthCursor.monthIndex);
-  const monthlySummary = computePeriodDietSummary(dietLogsByDate, monthKeys);
+  const monthlySummary = computePeriodDietSummary(dietLogsByDate, monthKeys, foodMap);
 
   function shiftMonth(delta) {
     setMonthCursor((prev) => {
@@ -111,12 +115,16 @@ export function DietRecallScreen({ navigation }) {
 
             <GradientButton
               title="Edit this day"
+              loadingTitle="Opening..."
+              loading={navigatingKey === "EditPastDay"}
               variant="black"
               icon={<Ionicons name="pencil" size={16} color="#FFFFFF" />}
               onPress={() =>
-                navigation.navigate("EditPastDay", {
-                  dateKey: selectedDateKey,
-                })
+                navigateWithLoading("EditPastDay", () =>
+                  navigation.navigate("EditPastDay", {
+                    dateKey: selectedDateKey,
+                  }),
+                )
               }
               style={{ marginVertical: 16 }}
             />
@@ -129,7 +137,7 @@ export function DietRecallScreen({ navigation }) {
 
             {MEAL_SLOTS.map((slot) => {
               const items = dayMeals[slot.key] || [];
-              const totals = computeMealTotals(items);
+              const totals = computeMealTotals(items, foodMap);
               return (
                 <View
                   key={slot.key}
@@ -160,7 +168,9 @@ export function DietRecallScreen({ navigation }) {
                   ) : (
                     <>
                       {items.map((item) => {
-                        const food = FOOD_BY_ID[item.foodId];
+                        const food =
+                          foodMap[item.foodItemId || item.foodId] ||
+                          FOOD_BY_ID[item.foodId];
                         return (
                           <View
                             key={item.id}
@@ -172,7 +182,7 @@ export function DietRecallScreen({ navigation }) {
                             }}
                           >
                             <Text style={{ fontSize: 14, color: COLORS.ink }}>
-                              {food?.name || item.foodId}
+                              {food?.name || item.customName || item.foodId}
                             </Text>
                             <Text
                               style={{

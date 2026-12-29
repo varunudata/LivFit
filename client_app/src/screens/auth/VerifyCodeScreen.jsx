@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { GradientButton } from "../../components/GradientButton";
+import { LoadingTouchable } from "../../components/LoadingTouchable";
 import { ScreenBackground } from "../../components/ScreenBackground";
 import { useAppContext } from "../../context/AppContext";
+import { useNavLoading } from "../../hooks/useNavLoading";
 import { COLORS, INPUT_STYLE } from "../../utils/theme";
 import { otpSchema } from "../../validators/auth.validator";
 
@@ -11,6 +13,7 @@ import { otpSchema } from "../../validators/auth.validator";
  */
 export function VerifyCodeScreen({ navigation }) {
   const { pendingVerification } = useAppContext();
+  const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(30);
@@ -60,7 +63,8 @@ export function VerifyCodeScreen({ navigation }) {
       setError(parsed.error.flatten().fieldErrors.code?.[0] || "Invalid code");
       return;
     }
-    navigation.navigate("Verified");
+    setError("");
+    navigateWithLoading("Verified", () => navigation.navigate("Verified"));
   }
 
   const maskedTarget = pendingVerification?.maskedTarget || "a•••@gmail.com";
@@ -149,7 +153,8 @@ export function VerifyCodeScreen({ navigation }) {
               Resend code in 0:{String(secondsLeft).padStart(2, "0")}
             </Text>
           ) : (
-            <Pressable
+            <LoadingTouchable
+              spinnerColor={COLORS.link}
               onPress={() => {
                 setSecondsLeft(30);
                 setError("");
@@ -158,12 +163,14 @@ export function VerifyCodeScreen({ navigation }) {
               <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.link }}>
                 Resend code
               </Text>
-            </Pressable>
+            </LoadingTouchable>
           )}
         </View>
 
         <GradientButton
           title="Verify and log in"
+          loadingTitle="Verifying..."
+          loading={navigatingKey === "Verified"}
           variant="black"
           onPress={handleVerify}
           style={{ marginTop: 22 }}

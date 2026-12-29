@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Modal } from "@/components/Modal";
 import {
   VIDEO_CATEGORIES,
@@ -34,6 +35,16 @@ export function VideoFormModal({
   });
   const [errors, setErrors] = useState({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   function updateField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -47,8 +58,16 @@ export function VideoFormModal({
     updateField("fileName", file ? file.name : "");
   }
 
-  function handleFormSubmit(event) {
+  async function handleFormSubmit(event) {
     event.preventDefault();
+    if (submitting || deleting) return;
+    if (form.sourceType === "file") {
+      setErrors({
+        fileName:
+          "Direct video file upload is not supported by the server. Please select 'YouTube or Vimeo link' instead.",
+      });
+      return;
+    }
     const parsed = workoutVideoSchema.safeParse(form);
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -64,7 +83,29 @@ export function VideoFormModal({
       return;
     }
     setErrors({});
-    onSubmit(parsed.data);
+    setSubmitting(true);
+    try {
+      await onSubmit(parsed.data);
+    } finally {
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(initialVideo.id);
+      if (isMountedRef.current) {
+        setConfirmOpen(false);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setDeleting(false);
+      }
+    }
   }
 
   const inputClass =
@@ -77,6 +118,7 @@ export function VideoFormModal({
         title={isEditing ? "Edit video" : "Upload video"}
         subtitle="Add a YouTube or Vimeo link, or upload a file."
         onClose={onClose}
+        preventClose={submitting || deleting}
         maxWidthClass="max-w-[780px]"
       >
         <form onSubmit={handleFormSubmit} noValidate>
@@ -258,7 +300,7 @@ export function VideoFormModal({
                 </p>
               ) : null}
               <p className="mt-1 text-xs text-[#6B7280]">
-                MP4 or MOV, up to 500 MB (metadata stored locally in Phase 3)
+                Direct video file storage is not enabled. Please use a YouTube or Vimeo link to persist videos in the backend.
               </p>
               {errors.fileName ? (
                 <p className="mt-1 text-xs font-medium text-red-600">
@@ -274,7 +316,8 @@ export function VideoFormModal({
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(true)}
-                  className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                  disabled={submitting || deleting}
+                  className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Delete video
                 </button>
@@ -285,16 +328,20 @@ export function VideoFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+                disabled={submitting || deleting}
+                className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button
+              <LoadingButton
                 type="submit"
+                loading={submitting}
+                disabled={deleting}
+                loadingText={isEditing ? "Saving..." : "Uploading..."}
                 className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#082A5E]"
               >
                 {isEditing ? "Save changes" : "Submit video"}
-              </button>
+              </LoadingButton>
             </div>
           </div>
         </form>
@@ -305,11 +352,10 @@ export function VideoFormModal({
         title="Delete workout video"
         message={`Are you sure you want to remove "${initialVideo?.title}" from the workout video library?`}
         confirmLabel="Delete"
+        loading={deleting}
+        loadingLabel="Deleting..."
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={() => {
-          setConfirmOpen(false);
-          onDelete(initialVideo.id);
-        }}
+        onConfirm={handleConfirmDelete}
       />
     </>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text } from "react-native";
 import { DailyNutritionBanner } from "../../components/DailyNutritionBanner";
 import { GradientButton } from "../../components/GradientButton";
@@ -8,7 +8,7 @@ import { ScreenBackground } from "../../components/ScreenBackground";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAppContext } from "../../context/AppContext";
 import { formatDateKey, MEAL_SLOTS } from "../../data/mockFoods";
-import { computeDayTotals } from "../../utils/dietCalculations";
+import { buildFoodMap, computeDayTotals } from "../../utils/dietCalculations";
 import { COLORS } from "../../utils/theme";
 
 const MONTHS_SHORT = [
@@ -34,14 +34,25 @@ function cloneDayMeals(meals) {
  */
 export function EditPastDayScreen({ navigation, route }) {
   const dateKey = route.params?.dateKey || formatDateKey(new Date());
-  const { nutritionTargets, getDayMeals, saveDayMeals } = useAppContext();
+  const { foodLibrary, nutritionTargets, getDayMeals, saveDayMeals } = useAppContext();
+  const foodMap = buildFoodMap(foodLibrary);
 
   const [draftMeals, setDraftMeals] = useState(() =>
     cloneDayMeals(getDayMeals(dateKey)),
   );
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const shortDate = formatShortDate(dateKey);
-  const dayTotals = computeDayTotals(draftMeals);
+  const dayTotals = computeDayTotals(draftMeals, foodMap);
 
   function handleChangeFood(slotKey, itemId, nextFoodId) {
     setDraftMeals((prev) => ({
@@ -79,9 +90,22 @@ export function EditPastDayScreen({ navigation, route }) {
     }));
   }
 
-  function handleSave() {
-    saveDayMeals(dateKey, draftMeals);
-    navigation.goBack();
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await saveDayMeals(dateKey, draftMeals);
+      navigation.goBack();
+    } catch {
+      if (isMountedRef.current) {
+        setSaveError("Could not save changes. Please try again.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSaving(false);
+      }
+    }
   }
 
   return (
@@ -106,6 +130,7 @@ export function EditPastDayScreen({ navigation, route }) {
             key={slot.key}
             title={slot.label}
             items={draftMeals[slot.key] || []}
+            foodLibrary={foodLibrary}
             onChangeFood={(itemId, foodId) =>
               handleChangeFood(slot.key, itemId, foodId)
             }
@@ -123,8 +148,24 @@ export function EditPastDayScreen({ navigation, route }) {
           mode="remaining"
         />
 
+        {saveError ? (
+          <Text
+            style={{
+              marginTop: 12,
+              textAlign: "center",
+              fontSize: 13,
+              fontWeight: "600",
+              color: "#DC2626",
+            }}
+          >
+            {saveError}
+          </Text>
+        ) : null}
+
         <GradientButton
           title="Save changes"
+          loadingTitle="Saving..."
+          loading={saving}
           variant="black"
           onPress={handleSave}
           style={{ marginTop: 20 }}
@@ -132,7 +173,13 @@ export function EditPastDayScreen({ navigation, route }) {
 
         <Pressable
           onPress={() => navigation.goBack()}
-          style={{ marginTop: 14, alignItems: "center", paddingVertical: 8 }}
+          disabled={saving}
+          style={{
+            marginTop: 14,
+            alignItems: "center",
+            paddingVertical: 8,
+            opacity: saving ? 0.5 : 1,
+          }}
         >
           <Text style={{ fontSize: 15, fontWeight: "600", color: COLORS.link }}>
             Cancel

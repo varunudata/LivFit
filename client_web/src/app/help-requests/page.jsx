@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
+import { LoadingButton, LoadingLink } from "@/components/LoadingButton";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { useAppContext } from "@/context/AppContext";
 
@@ -13,9 +13,37 @@ export default function HelpRequestsPage() {
   const { helpRequests, resolveHelpRequest, reopenHelpRequest } =
     useAppContext();
   const [statusTab, setStatusTab] = useState("Open");
+  const [busyId, setBusyId] = useState(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function handleToggleStatus(req) {
+    setBusyId(req.id);
+    try {
+      if (req.statusLower === "open") {
+        await resolveHelpRequest(req.id);
+      } else {
+        await reopenHelpRequest(req.id);
+      }
+    } catch {
+      // Context handles error state
+    } finally {
+      if (isMountedRef.current) {
+        setBusyId((prev) => (prev === req.id ? null : prev));
+      }
+    }
+  }
 
   const filteredRequests = helpRequests.filter((req) =>
-    statusTab === "Open" ? req.status === "open" : req.status === "resolved",
+    statusTab === "Open"
+      ? req.statusLower === "open"
+      : req.statusLower === "resolved",
   );
 
   return (
@@ -55,39 +83,47 @@ export default function HelpRequestsPage() {
                     className="border-b border-[#EDF1F7] last:border-b-0 hover:bg-[#F8FAFD]"
                   >
                     <td className="px-5 py-4 text-[#0B0F19]">
-                      <Link
+                      <LoadingLink
                         href={`/users/${req.userId}`}
                         className="hover:text-[#0B3575] hover:underline"
                       >
                         {req.userName}
-                      </Link>
+                      </LoadingLink>
                     </td>
                     <td className="px-5 py-4 text-[#0B0F19]">{req.request}</td>
                     <td className="px-5 py-4 text-[#374151]">{req.received}</td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-4">
-                        <Link
+                        <LoadingLink
                           href={`/messages?user=${req.userId}`}
                           className="font-medium text-[#1D4ED8] hover:underline"
                         >
                           Reply
-                        </Link>
-                        {req.status === "open" ? (
-                          <button
+                        </LoadingLink>
+                        {req.statusLower === "open" ? (
+                          <LoadingButton
                             type="button"
-                            onClick={() => resolveHelpRequest(req.id)}
+                            spinnerSize="xs"
+                            loading={busyId === req.id}
+                            disabled={Boolean(busyId && busyId !== req.id)}
+                            loadingText="Resolving..."
+                            onClick={() => handleToggleStatus(req)}
                             className="cursor-pointer text-xs font-semibold text-[#0B3575] hover:underline"
                           >
                             Mark resolved
-                          </button>
+                          </LoadingButton>
                         ) : (
-                          <button
+                          <LoadingButton
                             type="button"
-                            onClick={() => reopenHelpRequest(req.id)}
+                            spinnerSize="xs"
+                            loading={busyId === req.id}
+                            disabled={Boolean(busyId && busyId !== req.id)}
+                            loadingText="Reopening..."
+                            onClick={() => handleToggleStatus(req)}
                             className="cursor-pointer text-xs font-semibold text-[#475569] hover:underline"
                           >
                             Reopen
-                          </button>
+                          </LoadingButton>
                         )}
                       </div>
                     </td>

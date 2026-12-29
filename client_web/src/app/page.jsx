@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Spinner } from "@/components/LoadingButton";
 import { useAppContext } from "@/context/AppContext";
 
 export default function HomePage() {
@@ -15,9 +16,10 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F2F5FB]">
-      <p className="text-sm font-medium text-[#475569]">
-        Loading LIVfit Care...
-      </p>
+      <div className="flex items-center gap-2.5 text-sm font-medium text-[#475569]">
+        <Spinner size="md" className="text-[#0B3575]" />
+        <span>Loading LIVfit Care...</span>
+      </div>
     </div>
   );
 }

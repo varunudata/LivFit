@@ -4,7 +4,35 @@ function round1(value) {
   return Math.round(value * 10) / 10;
 }
 
-export function computeMealTotals(items = []) {
+function resolveFood(item, foodMap = FOOD_BY_ID) {
+  const found = foodMap[item.foodItemId || item.foodId] || foodMap[item.foodId];
+  if (found) return found;
+  if (item.customName || item.kcalPerUnit !== undefined) {
+    return {
+      id: item.foodItemId || item.foodId || item.customName,
+      name: item.customName || "Food item",
+      tableLabel: `${item.customName || "Food item"} (${item.unit || "serving"})`,
+      unit: item.unit || "serving",
+      kcal: Number(item.kcalPerUnit) || 0,
+      protein: Number(item.proteinPerUnit) || 0,
+      carbs: Number(item.carbsPerUnit) || 0,
+      fat: Number(item.fatPerUnit) || 0,
+      salt: Number(item.saltPerUnit) || 0,
+      fluid: Number(item.fluidPerUnit) || 0,
+    };
+  }
+  return null;
+}
+
+export function buildFoodMap(foodList = []) {
+  const map = { ...FOOD_BY_ID };
+  for (const food of foodList) {
+    map[food.id] = food;
+  }
+  return map;
+}
+
+export function computeMealTotals(items = [], foodMap = FOOD_BY_ID) {
   const totals = {
     kcal: 0,
     protein: 0,
@@ -15,7 +43,7 @@ export function computeMealTotals(items = []) {
   };
 
   for (const item of items) {
-    const food = FOOD_BY_ID[item.foodId];
+    const food = resolveFood(item, foodMap);
     if (!food || item.quantity <= 0) continue;
     totals.kcal += food.kcal * item.quantity;
     totals.protein += food.protein * item.quantity;
@@ -35,7 +63,7 @@ export function computeMealTotals(items = []) {
   };
 }
 
-export function computeDayTotals(dayMeals = {}) {
+export function computeDayTotals(dayMeals = {}, foodMap = FOOD_BY_ID) {
   const totals = {
     kcal: 0,
     protein: 0,
@@ -46,7 +74,7 @@ export function computeDayTotals(dayMeals = {}) {
   };
 
   for (const slot of MEAL_SLOTS) {
-    const slotTotals = computeMealTotals(dayMeals[slot.key] || []);
+    const slotTotals = computeMealTotals(dayMeals[slot.key] || [], foodMap);
     totals.kcal += slotTotals.kcal;
     totals.protein += slotTotals.protein;
     totals.carbs += slotTotals.carbs;
@@ -75,7 +103,7 @@ export function hasAnyLoggedFood(dayMeals = {}) {
  * Computes average daily nutrients (counting logged days only) and
  * aggregated food frequency rows for a list of date keys (weekly or monthly).
  */
-export function computePeriodDietSummary(dietLogsByDate, dateKeys) {
+export function computePeriodDietSummary(dietLogsByDate, dateKeys, foodMap = FOOD_BY_ID) {
   let loggedDays = 0;
   const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0, salt: 0, fluid: 0 };
   const foodStats = new Map();
@@ -85,7 +113,7 @@ export function computePeriodDietSummary(dietLogsByDate, dateKeys) {
     if (!dayMeals || !hasAnyLoggedFood(dayMeals)) continue;
 
     loggedDays += 1;
-    const dayTotals = computeDayTotals(dayMeals);
+    const dayTotals = computeDayTotals(dayMeals, foodMap);
     sum.kcal += dayTotals.kcal;
     sum.protein += dayTotals.protein;
     sum.carbs += dayTotals.carbs;
@@ -97,7 +125,7 @@ export function computePeriodDietSummary(dietLogsByDate, dateKeys) {
     for (const slot of MEAL_SLOTS) {
       for (const item of dayMeals[slot.key] || []) {
         if (item.quantity <= 0) continue;
-        const food = FOOD_BY_ID[item.foodId];
+        const food = resolveFood(item, foodMap);
         if (!food) continue;
 
         const existing = foodStats.get(food.id) || {

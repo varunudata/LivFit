@@ -8,8 +8,12 @@ const adapter = new PrismaPg({
   connectionString: env.DATABASE_URL,
 });
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
+export let prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
 
 if (env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+}
+
+export function setPrismaClient(client) {
+  prisma = client;
 }

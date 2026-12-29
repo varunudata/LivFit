@@ -8,7 +8,7 @@ export async function getSettings(req, res) {
 
 export async function updateMySettings(req, res) {
   const mySettings = await settingsService.updateMySettings(
-    req.user.id,
+    req.user,
     req.validated.body,
   );
   sendSuccess(res, 200, { mySettings }, "Settings updated");

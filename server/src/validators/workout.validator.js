@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { isValidDateKey } from "../utils/dates.js";
 
 const dateKeySchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must use YYYY-MM-DD format");
+  .refine(isValidDateKey, "Date must be a valid calendar date in YYYY-MM-DD format");
 
 export const listWorkoutsSchema = z.object({
   query: z.object({

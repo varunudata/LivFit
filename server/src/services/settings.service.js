@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js";
+import { AppError } from "../utils/appError.js";
 import { appendActivityLog } from "../utils/audit.js";
 import { formatSafeUser, SAFE_USER_SELECT } from "../utils/user.js";
 
@@ -57,7 +58,18 @@ export async function getSettings(requester) {
   return result;
 }
 
-export async function updateMySettings(userId, updates) {
+export async function updateMySettings(requester, updates) {
+  if (
+    updates.preferences &&
+    typeof updates.preferences === "object" &&
+    Object.prototype.hasOwnProperty.call(updates.preferences, "savedMeldInputs") &&
+    updates.preferences.savedMeldInputs !== null &&
+    requester.role !== "RECIPIENT"
+  ) {
+    throw new AppError(403, "MELD inputs are only permitted for Recipient accounts");
+  }
+
+  const userId = requester.id;
   const existing = await prisma.userSetting.findUnique({
     where: { userId },
     select: { preferences: true },

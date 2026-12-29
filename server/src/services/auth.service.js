@@ -295,7 +295,11 @@ export async function registerStaffUser(input, meta = {}) {
   };
 }
 
-export async function changePassword(userId, { currentPassword, newPassword }) {
+export async function changePassword(
+  userId,
+  { currentPassword, newPassword },
+  currentRawRefreshToken = null,
+) {
   const account = await prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, passwordHash: true, status: true },
@@ -311,9 +315,24 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
   }
 
   const passwordHash = await hashPassword(newPassword);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash },
+  const currentHash = currentRawRefreshToken
+    ? hashToken(currentRawRefreshToken)
+    : null;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    await tx.refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(currentHash ? { tokenHash: { not: currentHash } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    });
   });
 
   return { updated: true };

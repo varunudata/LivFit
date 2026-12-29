@@ -46,6 +46,14 @@ describe("Auth validators", () => {
       confirmPassword: "Password456",
     });
     assert.equal(mismatch.success, false);
+    const weakPw = signUpSchema.safeParse({
+      fullName: "Dr. Priya Nair",
+      email: "priya@livfitcare.org",
+      inviteCode: "CARE2026",
+      password: "onlyletters",
+      confirmPassword: "onlyletters",
+    });
+    assert.equal(weakPw.success, false);
   });
 
   it("validates 6-digit verification code and forgot password email", () => {
@@ -142,8 +150,29 @@ describe("Settings validators", () => {
       profileSettingsSchema.safeParse({
         fullName: "Dr. Priya Nair",
         email: "priya@livfitcare.org",
+        currentPassword: "",
         newPassword: "",
         confirmPassword: "",
+      }).success,
+      true,
+    );
+    assert.equal(
+      profileSettingsSchema.safeParse({
+        fullName: "Dr. Priya Nair",
+        email: "priya@livfitcare.org",
+        currentPassword: "",
+        newPassword: "NewPassword123",
+        confirmPassword: "NewPassword123",
+      }).success,
+      false,
+    );
+    assert.equal(
+      profileSettingsSchema.safeParse({
+        fullName: "Dr. Priya Nair",
+        email: "priya@livfitcare.org",
+        currentPassword: "OldPassword1",
+        newPassword: "NewPassword123",
+        confirmPassword: "NewPassword123",
       }).success,
       true,
     );

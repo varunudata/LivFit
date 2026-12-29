@@ -416,7 +416,7 @@ export function LoginScreen({ navigation }) {
               }}
             >
               {resetSent
-                ? "If an account exists for that email, a reset link will be sent once backend email delivery is enabled in Phase 4."
+                ? "Password reset email delivery is not configured yet. Please contact your LIVfit Care administrator for assistance."
                 : "Enter the email associated with your account."}
             </Text>
 

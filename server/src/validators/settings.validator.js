@@ -7,7 +7,19 @@ export const updateMySettingsSchema = z.object({
       pushNotifications: z.boolean().optional(),
       measurementSystem: z.enum(["metric", "imperial"]).optional(),
       timezone: z.string().trim().min(1).max(60).optional(),
-      preferences: z.record(z.string(), z.unknown()).optional(),
+      preferences: z
+        .record(z.string(), z.unknown())
+        .refine(
+          (val) => {
+            try {
+              return JSON.stringify(val).length <= 8192;
+            } catch {
+              return false;
+            }
+          },
+          "Preferences payload is too large",
+        )
+        .optional(),
     })
     .refine((data) => Object.keys(data).length > 0, {
       message: "At least one setting must be provided",

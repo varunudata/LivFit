@@ -42,7 +42,7 @@ export async function listWorkoutSessions(query, requester) {
   if (query.from || query.to) {
     dateFilter.performedAt = {
       ...(query.from ? { gte: parseDateKeyUtc(query.from) } : {}),
-      ...(query.to ? { lte: addDaysUtc(parseDateKeyUtc(query.to), 1) } : {}),
+      ...(query.to ? { lt: addDaysUtc(parseDateKeyUtc(query.to), 1) } : {}),
     };
   }
 

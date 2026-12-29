@@ -95,8 +95,8 @@ export function UploadWorkoutScreen({ navigation }) {
               color: COLORS.muted,
             }}
           >
-            Record an offline workout here. Video uploads will connect in Phase
-            4.
+            Record an offline workout session here. Guided workout videos are
+            managed by your LIVfit Care team.
           </Text>
 
           <TextInput

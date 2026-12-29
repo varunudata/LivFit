@@ -50,7 +50,7 @@ export async function getOverviewStats(requester) {
       }),
       prisma.workoutSession.findMany({
         where: {
-          performedAt: { gte: weekStart, lte: addDaysUtc(weekEnd, 1) },
+          performedAt: { gte: weekStart, lt: addDaysUtc(weekEnd, 1) },
           completed: true,
           ...(scopedIds ? { userId: { in: scopedIds } } : {}),
         },

@@ -28,6 +28,7 @@ export function MealEditorCard({
   const [pickerItemId, setPickerItemId] = useState(null);
   const [search, setSearch] = useState("");
   const [busyKey, setBusyKey] = useState(null);
+  const [saveError, setSaveError] = useState("");
   const isMountedRef = useRef(true);
   const foodMap = buildFoodMap(foodLibrary);
   const totals = computeMealTotals(items, foodMap);
@@ -46,10 +47,15 @@ export function MealEditorCard({
   async function runBusy(key, fn) {
     if (busyKey) return;
     setBusyKey(key);
+    setSaveError("");
     try {
       await fn();
     } catch {
-      // Errors handled gracefully by caller/context
+      if (isMountedRef.current) {
+        setSaveError(
+          "Could not save change. Check your connection and try again.",
+        );
+      }
     } finally {
       if (isMountedRef.current) {
         setBusyKey(null);
@@ -217,6 +223,24 @@ export function MealEditorCard({
           {totals.kcal} kcal, protein {totals.protein} g, carbs {totals.carbs}{" "}
           g, fat {totals.fat} g, salt {totals.salt} g, fluid {totals.fluid} ml
         </Text>
+      ) : null}
+
+      {saveError ? (
+        <View
+          style={{
+            marginBottom: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: "#FECACA",
+            backgroundColor: "#FEF2F2",
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: "600", color: "#B91C1C" }}>
+            {saveError}
+          </Text>
+        </View>
       ) : null}
 
       <TouchableOpacity

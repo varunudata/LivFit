@@ -14,6 +14,8 @@ function mapPrismaError(err) {
       return new AppError(404, "Requested record was not found");
     case "P2003":
       return new AppError(400, "Invalid reference to a related record");
+    case "P2020":
+      return new AppError(400, "Numeric value is out of allowed range");
     default:
       return null;
   }

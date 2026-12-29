@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import {
@@ -176,6 +177,7 @@ export function AppProvider({ children }) {
 
   const [foodLibrary, setFoodLibrary] = useState(FOOD_LIBRARY);
   const [dietLogsByDate, setDietLogsByDate] = useState({});
+  const dietLogsRef = useRef({});
   const [workoutVideos, setWorkoutVideos] = useState([]);
   const [workoutHistory, setWorkoutHistory] = useState([]);
   const [checklist, setChecklist] = useState(INITIAL_WORKOUT_CHECKLIST);
@@ -185,11 +187,16 @@ export function AppProvider({ children }) {
   const [helpRequestsLoading, setHelpRequestsLoading] = useState(false);
   const [helpRequestsError, setHelpRequestsError] = useState("");
 
+  useEffect(() => {
+    dietLogsRef.current = dietLogsByDate;
+  }, [dietLogsByDate]);
+
   const clearSessionState = useCallback(() => {
     setApiAuthToken(null);
     setIsAuthenticated(false);
     setPendingVerification(null);
     setUser(null);
+    dietLogsRef.current = {};
     setDietLogsByDate({});
     setWorkoutVideos([]);
     setWorkoutHistory([]);
@@ -224,7 +231,9 @@ export function AppProvider({ children }) {
     if (Array.isArray(foodsRes) && foodsRes.length > 0) {
       setFoodLibrary(foodsRes.map(mapFoodFromApi));
     }
-    setDietLogsByDate(buildDietMapFromLogs(dietRes));
+    const nextDietMap = buildDietMapFromLogs(dietRes);
+    dietLogsRef.current = nextDietMap;
+    setDietLogsByDate(nextDietMap);
     setWorkoutVideos((videosRes || []).map(mapVideoFromApi));
     setWorkoutHistory(workoutsRes || []);
     setJournalEntries(progressRes || []);
@@ -384,16 +393,28 @@ export function AppProvider({ children }) {
   }
 
   async function saveDayMeals(dateKey, updatedMeals) {
-    setDietLogsByDate((prev) => ({
-      ...prev,
-      [dateKey]: updatedMeals,
-    }));
-    await persistDayMeals(dateKey, updatedMeals);
+    const prevDay = dietLogsRef.current[dateKey];
+    const nextMap = { ...dietLogsRef.current, [dateKey]: updatedMeals };
+    dietLogsRef.current = nextMap;
+    setDietLogsByDate(nextMap);
+    try {
+      await persistDayMeals(dateKey, updatedMeals);
+    } catch (err) {
+      const rollback = { ...dietLogsRef.current };
+      if (prevDay === undefined) {
+        delete rollback[dateKey];
+      } else {
+        rollback[dateKey] = prevDay;
+      }
+      dietLogsRef.current = rollback;
+      setDietLogsByDate(rollback);
+      throw err;
+    }
   }
 
   async function updateMealItemQuantity(dateKey, mealSlotKey, itemId, delta) {
-    const dayMeals = dietLogsByDate[dateKey] || createEmptyDayMeals();
-    const slotItems = dayMeals[mealSlotKey] || [];
+    const prevDay = dietLogsRef.current[dateKey] || createEmptyDayMeals();
+    const slotItems = prevDay[mealSlotKey] || [];
     const nextItems = slotItems
       .map((item) =>
         item.id === itemId
@@ -401,17 +422,26 @@ export function AppProvider({ children }) {
           : item,
       )
       .filter((item) => item.quantity > 0);
-    const nextDay = { ...dayMeals, [mealSlotKey]: nextItems };
-    setDietLogsByDate((prev) => ({ ...prev, [dateKey]: nextDay }));
-    await persistDayMeals(dateKey, nextDay);
+    const nextDay = { ...prevDay, [mealSlotKey]: nextItems };
+    const nextMap = { ...dietLogsRef.current, [dateKey]: nextDay };
+    dietLogsRef.current = nextMap;
+    setDietLogsByDate(nextMap);
+    try {
+      await persistDayMeals(dateKey, nextDay);
+    } catch (err) {
+      const rollback = { ...dietLogsRef.current, [dateKey]: prevDay };
+      dietLogsRef.current = rollback;
+      setDietLogsByDate(rollback);
+      throw err;
+    }
   }
 
   async function changeMealItemFood(dateKey, mealSlotKey, itemId, nextFoodId) {
     const refFood = foodLibrary.find((f) => f.id === nextFoodId);
-    const dayMeals = dietLogsByDate[dateKey] || createEmptyDayMeals();
-    const slotItems = dayMeals[mealSlotKey] || [];
+    const prevDay = dietLogsRef.current[dateKey] || createEmptyDayMeals();
+    const slotItems = prevDay[mealSlotKey] || [];
     const nextDay = {
-      ...dayMeals,
+      ...prevDay,
       [mealSlotKey]: slotItems.map((item) =>
         item.id === itemId
           ? {
@@ -424,8 +454,17 @@ export function AppProvider({ children }) {
           : item,
       ),
     };
-    setDietLogsByDate((prev) => ({ ...prev, [dateKey]: nextDay }));
-    await persistDayMeals(dateKey, nextDay);
+    const nextMap = { ...dietLogsRef.current, [dateKey]: nextDay };
+    dietLogsRef.current = nextMap;
+    setDietLogsByDate(nextMap);
+    try {
+      await persistDayMeals(dateKey, nextDay);
+    } catch (err) {
+      const rollback = { ...dietLogsRef.current, [dateKey]: prevDay };
+      dietLogsRef.current = rollback;
+      setDietLogsByDate(rollback);
+      throw err;
+    }
   }
 
   async function addMealItem(dateKey, mealSlotKey, foodId) {
@@ -433,8 +472,8 @@ export function AppProvider({ children }) {
       foodLibrary.find((f) => f.id === foodId) || foodLibrary[0];
     if (!targetFood) return;
 
-    const dayMeals = dietLogsByDate[dateKey] || createEmptyDayMeals();
-    const slotItems = dayMeals[mealSlotKey] || [];
+    const prevDay = dietLogsRef.current[dateKey] || createEmptyDayMeals();
+    const slotItems = prevDay[mealSlotKey] || [];
     const newItem = {
       id: `${mealSlotKey}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       foodId: targetFood.id,
@@ -443,9 +482,18 @@ export function AppProvider({ children }) {
       unit: targetFood.unit,
       quantity: 1,
     };
-    const nextDay = { ...dayMeals, [mealSlotKey]: [...slotItems, newItem] };
-    setDietLogsByDate((prev) => ({ ...prev, [dateKey]: nextDay }));
-    await persistDayMeals(dateKey, nextDay);
+    const nextDay = { ...prevDay, [mealSlotKey]: [...slotItems, newItem] };
+    const nextMap = { ...dietLogsRef.current, [dateKey]: nextDay };
+    dietLogsRef.current = nextMap;
+    setDietLogsByDate(nextMap);
+    try {
+      await persistDayMeals(dateKey, nextDay);
+    } catch (err) {
+      const rollback = { ...dietLogsRef.current, [dateKey]: prevDay };
+      dietLogsRef.current = rollback;
+      setDietLogsByDate(rollback);
+      throw err;
+    }
   }
 
   // --- Workout Mutations (persisted POST) ---

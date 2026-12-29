@@ -152,7 +152,12 @@ export async function logoutAll(req, res) {
 }
 
 export async function changePassword(req, res) {
-  await authService.changePassword(req.user.id, req.validated.body);
+  const currentRawRefreshToken = getRefreshTokenFromRequest(req);
+  await authService.changePassword(
+    req.user.id,
+    req.validated.body,
+    currentRawRefreshToken,
+  );
   sendSuccess(res, 200, undefined, "Password updated successfully");
 }
 

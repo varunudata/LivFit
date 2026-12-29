@@ -39,6 +39,9 @@ function matchesWhere(record, where = {}) {
       if ("in" in condition && !condition.in.includes(value)) {
         return false;
       }
+      if ("not" in condition && value === condition.not) {
+        return false;
+      }
     } else if (value !== condition) {
       return false;
     }

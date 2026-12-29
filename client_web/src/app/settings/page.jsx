@@ -154,6 +154,8 @@ export default function SettingsPage() {
           key={`staff-${modalNonce}`}
           open
           members={staffMembers}
+          isAdmin={staffProfile.rawRole === "ADMIN"}
+          currentUserEmail={staffProfile.email}
           onClose={() => setActiveModal(null)}
           onInvite={async (data) => {
             try {

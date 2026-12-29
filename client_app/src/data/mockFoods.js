@@ -318,7 +318,7 @@ export const SAMPLE_MEAL_PLANS = [
   {
     id: "mp-1",
     title: "Balanced Low-Salt Recovery Plan",
-    subtitle: "Sample nutritionist template — Phase 4 will load assigned plans",
+    subtitle: "Sample reference template (not personalized)",
     targetSummary: "2,200 kcal · 90 g protein · ≤ 5 g salt · 2,000 ml fluid",
     meals: [
       "Breakfast: 3 Idli + 1 bowl low-salt Sambar",

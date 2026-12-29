@@ -406,7 +406,7 @@ export function SignUpScreen({ navigation }) {
             </View>
 
             <Text style={{ marginTop: 14, fontSize: 12.5, color: COLORS.ink }}>
-              We'll send a one-time code to your email or phone.
+              Email accounts activate immediately. Automated OTP delivery is not configured yet.
             </Text>
 
             <Pressable

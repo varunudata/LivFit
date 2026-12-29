@@ -11,23 +11,39 @@ export const profileSettingsSchema = z
       .string()
       .trim()
       .email("Enter a valid email address"),
+    currentPassword: z.string().optional().default(""),
     newPassword: z.string().optional().default(""),
     confirmPassword: z.string().optional().default(""),
   })
   .superRefine((data, ctx) => {
-    if (data.newPassword && data.newPassword.length < 8) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "New password must be at least 8 characters",
-        path: ["newPassword"],
-      });
-    }
-    if (data.newPassword && data.newPassword !== data.confirmPassword) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Passwords do not match",
-        path: ["confirmPassword"],
-      });
+    if (data.newPassword) {
+      if (!data.currentPassword || !data.currentPassword.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Current password is required to set a new password",
+          path: ["currentPassword"],
+        });
+      }
+      if (data.newPassword.length < 8) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "New password must be at least 8 characters",
+          path: ["newPassword"],
+        });
+      } else if (!/[A-Za-z]/.test(data.newPassword) || !/\d/.test(data.newPassword)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "New password must include at least one letter and one number",
+          path: ["newPassword"],
+        });
+      }
+      if (data.newPassword !== data.confirmPassword) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Passwords do not match",
+          path: ["confirmPassword"],
+        });
+      }
     }
   });
 

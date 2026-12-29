@@ -30,7 +30,9 @@ export const signUpSchema = z
       .min(4, "Enter a valid invite code from your admin"),
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters"),
+      .min(8, "Password must be at least 8 characters")
+      .regex(/[A-Za-z]/, "Password must include at least one letter")
+      .regex(/\d/, "Password must include at least one number"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {

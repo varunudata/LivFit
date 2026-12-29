@@ -48,6 +48,7 @@ export function MyProfileModal({
       setErrors({
         fullName: flat.fullName?.[0],
         email: flat.email?.[0],
+        currentPassword: flat.currentPassword?.[0],
         newPassword: flat.newPassword?.[0],
         confirmPassword: flat.confirmPassword?.[0],
       });
@@ -118,14 +119,13 @@ export function MyProfileModal({
             id="profile-email"
             type="email"
             value={form.email}
-            onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-            className={inputClass}
+            readOnly
+            disabled
+            className="mt-1.5 h-11 w-full cursor-not-allowed rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] px-3.5 text-sm text-[#64748B] outline-none"
           />
-          {errors.email ? (
-            <p className="mt-1 text-xs font-medium text-red-600">
-              {errors.email}
-            </p>
-          ) : null}
+          <p className="mt-1 text-xs text-[#64748B]">
+            Email changes require an administrator.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -140,11 +140,19 @@ export function MyProfileModal({
               id="profile-curr-pw"
               type="password"
               value={form.currentPassword}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, currentPassword: e.target.value }))
-              }
+              onChange={(e) => {
+                setForm((p) => ({ ...p, currentPassword: e.target.value }));
+                if (errors.currentPassword) {
+                  setErrors((p) => ({ ...p, currentPassword: undefined }));
+                }
+              }}
               className={inputClass}
             />
+            {errors.currentPassword ? (
+              <p className="mt-1 text-xs font-medium text-red-600">
+                {errors.currentPassword}
+              </p>
+            ) : null}
           </div>
           <div>
             <label
@@ -233,6 +241,8 @@ export function MyProfileModal({
 export function StaffRolesModal({
   open,
   members,
+  isAdmin = true,
+  currentUserEmail = "",
   onInvite,
   onRemove,
   onClose,
@@ -305,6 +315,17 @@ export function StaffRolesModal({
         onClose={onClose}
         maxWidthClass="max-w-[700px]"
       >
+        {!isAdmin ? (
+          <div className="rounded-xl border border-[#E6ECF5] bg-[#F8FAFD] px-5 py-8 text-center">
+            <p className="text-sm font-semibold text-[#0B0F19]">
+              Admin access required
+            </p>
+            <p className="mt-1.5 text-xs text-[#64748B]">
+              Only Admins can view or manage staff accounts and roles.
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] border-collapse text-left text-sm">
             <thead>
@@ -342,6 +363,8 @@ export function StaffRolesModal({
                   <td className="py-2.5 text-right">
                     {m.email === "admin@livfitcare.org" ? (
                       <span className="text-xs text-[#6B7280]">Owner</span>
+                    ) : m.email === currentUserEmail ? (
+                      <span className="text-xs text-[#6B7280]">Current user</span>
                     ) : (
                       <button
                         type="button"
@@ -415,6 +438,8 @@ export function StaffRolesModal({
             </div>
           </div>
         </form>
+        </>
+        )}
       </Modal>
 
       <ConfirmDialog

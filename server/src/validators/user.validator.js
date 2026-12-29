@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidDateKey } from "../utils/dates.js";
 
 const uuidSchema = z.string().uuid("Invalid user ID format");
 
@@ -27,7 +28,10 @@ export const updateProfileSchema = z.object({
       phone: z.string().trim().max(30).nullable().optional(),
       dateOfBirth: z
         .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "dateOfBirth must use YYYY-MM-DD format")
+        .refine(
+          isValidDateKey,
+          "dateOfBirth must be a valid calendar date in YYYY-MM-DD format",
+        )
         .nullable()
         .optional(),
       preferredLanguage: z.string().trim().min(2).max(10).optional(),

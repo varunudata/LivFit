@@ -40,7 +40,7 @@ async function buildPatientMetricsMap(userIds) {
     prisma.workoutSession.findMany({
       where: {
         userId: { in: userIds },
-        performedAt: { gte: weekStart, lte: addDaysUtc(weekEnd, 1) },
+        performedAt: { gte: weekStart, lt: addDaysUtc(weekEnd, 1) },
         completed: true,
       },
       select: {
@@ -95,7 +95,7 @@ async function buildUserSummary(userId) {
       prisma.workoutSession.findMany({
         where: {
           userId,
-          performedAt: { gte: weekStart, lte: addDaysUtc(weekEnd, 1) },
+          performedAt: { gte: weekStart, lt: addDaysUtc(weekEnd, 1) },
           completed: true,
         },
         select: { id: true },

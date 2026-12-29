@@ -25,8 +25,8 @@ export function MealPlansScreen({ navigation }) {
             color: COLORS.muted,
           }}
         >
-          Sample nutritionist meal plans. Personalised plans assigned by your
-          LIVfit Care team will sync in Phase 4.
+          Sample reference meal plans. Personalized nutritionist-assigned
+          plans are not yet enabled.
         </Text>
 
         {SAMPLE_MEAL_PLANS.map((plan) => (

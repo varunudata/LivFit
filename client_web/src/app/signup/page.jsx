@@ -1,0 +1,191 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AuthSplitLayout } from "@/components/AuthSplitLayout";
+import { useAppContext } from "@/context/AppContext";
+import { signUpSchema } from "@/validators/auth.validator";
+
+/**
+ * WEB02 — Create staff account screen.
+ */
+export default function SignUpPage() {
+  const router = useRouter();
+  const { startSignUp } = useAppContext();
+
+  const [form, setForm] = useState({
+    fullName: "",
+    email: "",
+    inviteCode: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [errors, setErrors] = useState({});
+
+  function updateField(key, value) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) {
+      setErrors((prev) => ({ ...prev, [key]: undefined }));
+    }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const parsed = signUpSchema.safeParse(form);
+    if (!parsed.success) {
+      const flat = parsed.error.flatten().fieldErrors;
+      setErrors({
+        fullName: flat.fullName?.[0],
+        email: flat.email?.[0],
+        inviteCode: flat.inviteCode?.[0],
+        password: flat.password?.[0],
+        confirmPassword: flat.confirmPassword?.[0],
+      });
+      return;
+    }
+
+    setErrors({});
+    startSignUp(parsed.data);
+    router.push("/verify-email");
+  }
+
+  const inputClass =
+    "mt-1.5 h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15";
+
+  return (
+    <AuthSplitLayout>
+      <h2 className="text-[28px] font-bold tracking-tight text-[#0B0F19]">
+        Create staff account
+      </h2>
+
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+        <div>
+          <label
+            htmlFor="signup-name"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Full name
+          </label>
+          <input
+            id="signup-name"
+            type="text"
+            value={form.fullName}
+            onChange={(e) => updateField("fullName", e.target.value)}
+            placeholder="Dr. Priya Nair"
+            className={inputClass}
+          />
+          {errors.fullName ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.fullName}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="signup-email"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Work email
+          </label>
+          <input
+            id="signup-email"
+            type="email"
+            value={form.email}
+            onChange={(e) => updateField("email", e.target.value)}
+            placeholder="name@livfitcare.org"
+            className={inputClass}
+          />
+          {errors.email ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.email}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="signup-invite"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Invite code from your admin
+          </label>
+          <input
+            id="signup-invite"
+            type="text"
+            value={form.inviteCode}
+            onChange={(e) => updateField("inviteCode", e.target.value)}
+            placeholder="e.g. CARE2026"
+            className={inputClass}
+          />
+          {errors.inviteCode ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.inviteCode}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="signup-password"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Password
+          </label>
+          <input
+            id="signup-password"
+            type="password"
+            value={form.password}
+            onChange={(e) => updateField("password", e.target.value)}
+            placeholder="At least 8 characters"
+            className={inputClass}
+          />
+          {errors.password ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.password}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="signup-confirm"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Confirm password
+          </label>
+          <input
+            id="signup-confirm"
+            type="password"
+            value={form.confirmPassword}
+            onChange={(e) => updateField("confirmPassword", e.target.value)}
+            placeholder="Re-enter password"
+            className={inputClass}
+          />
+          {errors.confirmPassword ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.confirmPassword}
+            </p>
+          ) : null}
+        </div>
+
+        <button
+          type="submit"
+          className="mt-2 h-11 w-full cursor-pointer rounded-lg bg-[#05070F] text-sm font-semibold text-white transition-colors hover:bg-[#141926]"
+        >
+          Sign up
+        </button>
+      </form>
+
+      <p className="mt-5 text-sm">
+        <Link
+          href="/login"
+          className="font-medium text-[#1D4ED8] hover:underline"
+        >
+          Have an account? Log in
+        </Link>
+      </p>
+    </AuthSplitLayout>
+  );
+}

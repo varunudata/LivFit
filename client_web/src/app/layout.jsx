@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "LivFit",
-  description: "LivFit Web Application",
+  title: "LIVfit Care — Transplant Pro Dashboard",
+  description: "Staff and admin dashboard for LIVfit Transplant Pro",
 };
 
 export default function RootLayout({ children }) {
@@ -23,7 +23,7 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-slate-50 font-sans text-slate-900">
+      <body className="min-h-full bg-[#F2F5FB] font-sans text-[#0B0F19]">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

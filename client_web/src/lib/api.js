@@ -8,3 +8,14 @@ export const apiClient = axios.create({
   },
   timeout: 10000,
 });
+
+/**
+ * Configures the Bearer access token header for Phase 4 full-stack integration.
+ */
+export function setApiAuthToken(token) {
+  if (token) {
+    apiClient.defaults.headers.common.Authorization = `Bearer ${token}`;
+  } else {
+    delete apiClient.defaults.headers.common.Authorization;
+  }
+}

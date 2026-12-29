@@ -1,0 +1,555 @@
+"use client";
+
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Modal } from "@/components/Modal";
+import {
+  dailyTargetsSchema,
+  inviteStaffSchema,
+  profileSettingsSchema,
+} from "@/validators/settings.validator";
+
+const inputClass =
+  "mt-1.5 h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15";
+
+export function MyProfileModal({
+  open,
+  profile,
+  onSave,
+  onLogout,
+  onClose,
+}) {
+  const [form, setForm] = useState({
+    fullName: profile.fullName,
+    email: profile.email,
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [errors, setErrors] = useState({});
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const parsed = profileSettingsSchema.safeParse(form);
+    if (!parsed.success) {
+      const flat = parsed.error.flatten().fieldErrors;
+      setErrors({
+        fullName: flat.fullName?.[0],
+        email: flat.email?.[0],
+        newPassword: flat.newPassword?.[0],
+        confirmPassword: flat.confirmPassword?.[0],
+      });
+      return;
+    }
+    setErrors({});
+    onSave(parsed.data);
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="My profile"
+      subtitle="Update your name, email, or password."
+      onClose={onClose}
+      maxWidthClass="max-w-[560px]"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div>
+          <label
+            htmlFor="profile-name"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Full name
+          </label>
+          <input
+            id="profile-name"
+            type="text"
+            value={form.fullName}
+            onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
+            className={inputClass}
+          />
+          {errors.fullName ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.fullName}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="profile-email"
+            className="block text-sm font-medium text-[#0B0F19]"
+          >
+            Work email
+          </label>
+          <input
+            id="profile-email"
+            type="email"
+            value={form.email}
+            onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+            className={inputClass}
+          />
+          {errors.email ? (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.email}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="profile-new-pw"
+              className="block text-sm font-medium text-[#0B0F19]"
+            >
+              New password (optional)
+            </label>
+            <input
+              id="profile-new-pw"
+              type="password"
+              value={form.newPassword}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, newPassword: e.target.value }))
+              }
+              className={inputClass}
+            />
+            {errors.newPassword ? (
+              <p className="mt-1 text-xs font-medium text-red-600">
+                {errors.newPassword}
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <label
+              htmlFor="profile-confirm-pw"
+              className="block text-sm font-medium text-[#0B0F19]"
+            >
+              Confirm password
+            </label>
+            <input
+              id="profile-confirm-pw"
+              type="password"
+              value={form.confirmPassword}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, confirmPassword: e.target.value }))
+              }
+              className={inputClass}
+            />
+            {errors.confirmPassword ? (
+              <p className="mt-1 text-xs font-medium text-red-600">
+                {errors.confirmPassword}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+          <button
+            type="button"
+            onClick={onLogout}
+            className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+          >
+            Log out
+          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
+            >
+              Save profile
+            </button>
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function StaffRolesModal({
+  open,
+  members,
+  onInvite,
+  onRemove,
+  onClose,
+}) {
+  const [form, setForm] = useState({
+    fullName: "",
+    email: "",
+    role: "Doctor",
+  });
+  const [errors, setErrors] = useState({});
+  const [pendingRemove, setPendingRemove] = useState(null);
+
+  function handleInvite(e) {
+    e.preventDefault();
+    const parsed = inviteStaffSchema.safeParse(form);
+    if (!parsed.success) {
+      const flat = parsed.error.flatten().fieldErrors;
+      setErrors({
+        fullName: flat.fullName?.[0],
+        email: flat.email?.[0],
+      });
+      return;
+    }
+    setErrors({});
+    onInvite(parsed.data);
+    setForm({ fullName: "", email: "", role: "Doctor" });
+  }
+
+  return (
+    <>
+      <Modal
+        open={open}
+        title="Staff and roles"
+        subtitle="Invite doctors, nutritionists, and admins."
+        onClose={onClose}
+        maxWidthClass="max-w-[700px]"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E6ECF5] text-[#0B0F19]">
+                <th className="py-2.5 pr-4 font-bold">Name</th>
+                <th className="py-2.5 pr-4 font-bold">Role</th>
+                <th className="py-2.5 pr-4 font-bold">Status</th>
+                <th className="py-2.5 text-right font-bold">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <tr
+                  key={m.id}
+                  className="border-b border-[#EDF1F7] last:border-b-0"
+                >
+                  <td className="py-2.5 pr-4">
+                    <div className="font-medium text-[#0B0F19]">
+                      {m.fullName}
+                    </div>
+                    <div className="text-xs text-[#6B7280]">{m.email}</div>
+                  </td>
+                  <td className="py-2.5 pr-4 text-[#374151]">{m.role}</td>
+                  <td className="py-2.5 pr-4">
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        m.status === "Active"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      {m.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 text-right">
+                    {m.id === "st-1" ? (
+                      <span className="text-xs text-[#6B7280]">Owner</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setPendingRemove(m)}
+                        className="cursor-pointer text-xs font-semibold text-red-600 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <form
+          onSubmit={handleInvite}
+          className="mt-6 rounded-xl border border-[#E6ECF5] bg-[#F8FAFD] p-4"
+          noValidate
+        >
+          <p className="text-sm font-bold text-[#0B0F19]">Invite staff member</p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <input
+                type="text"
+                placeholder="Full name"
+                value={form.fullName}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, fullName: e.target.value }))
+                }
+                className="h-10 w-full rounded-lg border border-[#94A3B8] bg-white px-3 text-sm text-[#0B0F19] outline-none focus:border-[#0B3575]"
+              />
+              {errors.fullName ? (
+                <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>
+              ) : null}
+            </div>
+            <div>
+              <input
+                type="email"
+                placeholder="work@livfitcare.org"
+                value={form.email}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, email: e.target.value }))
+                }
+                className="h-10 w-full rounded-lg border border-[#94A3B8] bg-white px-3 text-sm text-[#0B0F19] outline-none focus:border-[#0B3575]"
+              />
+              {errors.email ? (
+                <p className="mt-1 text-xs text-red-600">{errors.email}</p>
+              ) : null}
+            </div>
+            <div className="flex gap-2">
+              <select
+                value={form.role}
+                onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
+                className="h-10 flex-1 rounded-lg border border-[#94A3B8] bg-white px-2.5 text-sm text-[#0B0F19] outline-none focus:border-[#0B3575]"
+              >
+                <option value="Doctor">Doctor</option>
+                <option value="Nutritionist">Nutritionist</option>
+                <option value="Admin">Admin</option>
+              </select>
+              <button
+                type="submit"
+                className="cursor-pointer rounded-lg bg-[#0B3575] px-4 text-sm font-semibold text-white hover:bg-[#082A5E]"
+              >
+                Invite
+              </button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingRemove)}
+        title="Remove staff member"
+        message={`Remove ${pendingRemove?.fullName} (${pendingRemove?.role}) from LIVfit Care?`}
+        confirmLabel="Remove"
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          onRemove(pendingRemove.id);
+          setPendingRemove(null);
+        }}
+      />
+    </>
+  );
+}
+
+export function DailyTargetsModal({ open, targets, onSave, onClose }) {
+  const [form, setForm] = useState({
+    calories: String(targets.calories),
+    protein: String(targets.protein),
+    carbs: String(targets.carbs),
+    fat: String(targets.fat),
+    salt: String(targets.salt),
+    fluid: String(targets.fluid),
+  });
+  const [errors, setErrors] = useState({});
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const parsed = dailyTargetsSchema.safeParse(form);
+    if (!parsed.success) {
+      const flat = parsed.error.flatten().fieldErrors;
+      setErrors({
+        calories: flat.calories?.[0],
+        protein: flat.protein?.[0],
+        carbs: flat.carbs?.[0],
+        fat: flat.fat?.[0],
+        salt: flat.salt?.[0],
+        fluid: flat.fluid?.[0],
+      });
+      return;
+    }
+    setErrors({});
+    onSave(parsed.data);
+  }
+
+  return (
+    <Modal
+      open={open}
+      title="Daily targets"
+      subtitle="Default daily nutrition limits used across LIVfit Care."
+      onClose={onClose}
+      maxWidthClass="max-w-[640px]"
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[
+            { key: "calories", label: "Calories (kcal)" },
+            { key: "protein", label: "Protein (g)" },
+            { key: "carbs", label: "Carbs (g)" },
+            { key: "fat", label: "Fat (g)" },
+            { key: "salt", label: "Salt (g)" },
+            { key: "fluid", label: "Fluid (ml)" },
+          ].map((field) => (
+            <div key={field.key}>
+              <label
+                htmlFor={`target-${field.key}`}
+                className="block text-sm font-medium text-[#0B0F19]"
+              >
+                {field.label}
+              </label>
+              <input
+                id={`target-${field.key}`}
+                type="number"
+                step="0.1"
+                value={form[field.key]}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, [field.key]: e.target.value }))
+                }
+                className={inputClass}
+              />
+              {errors[field.key] ? (
+                <p className="mt-1 text-xs text-red-600">
+                  {errors[field.key]}
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
+          >
+            Save targets
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
+  const [draft, setDraft] = useState(prefs);
+
+  const items = [
+    {
+      key: "emailNewHelpRequest",
+      label: "Email alerts for new help requests",
+      hint: "Send an email to assigned doctors when a patient asks for help.",
+    },
+    {
+      key: "emailNewMessage",
+      label: "Email alerts for unread messages",
+      hint: "Notify staff of unanswered patient messages.",
+    },
+    {
+      key: "inAppLowWorkoutAlert",
+      label: "In-app missed workout indicator",
+      hint: "Highlight users with zero workouts logged during the week.",
+    },
+    {
+      key: "inAppDietMissedAlert",
+      label: "In-app low diet logging indicator",
+      hint: "Flag users who fall below 50% meal logging.",
+    },
+  ];
+
+  return (
+    <Modal
+      open={open}
+      title="Notifications"
+      subtitle="Control email and in-app alerts."
+      onClose={onClose}
+      maxWidthClass="max-w-[560px]"
+    >
+      <div className="space-y-3">
+        {items.map((item) => (
+          <label
+            key={item.key}
+            className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#E6ECF5] p-4 hover:bg-[#F8FAFD]"
+          >
+            <div>
+              <p className="text-sm font-semibold text-[#0B0F19]">
+                {item.label}
+              </p>
+              <p className="mt-0.5 text-xs text-[#6B7280]">{item.hint}</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(draft[item.key])}
+              onChange={(e) =>
+                setDraft((p) => ({ ...p, [item.key]: e.target.checked }))
+              }
+              className="mt-1 h-4 w-4 shrink-0 accent-[#0B3575]"
+            />
+          </label>
+        ))}
+      </div>
+
+      <div className="mt-6 flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onClose}
+          className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB]"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => onSave(draft)}
+          className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
+        >
+          Save preferences
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function ActivityLogModal({ open, entries, onClose }) {
+  return (
+    <Modal
+      open={open}
+      title="Activity log"
+      subtitle="Audit trail of recent actions in this session."
+      onClose={onClose}
+      maxWidthClass="max-w-[680px]"
+    >
+      {entries.length === 0 ? (
+        <p className="py-8 text-center text-sm text-[#6B7280]">
+          No activity recorded yet.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[440px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E6ECF5] text-[#0B0F19]">
+                <th className="py-2.5 pr-4 font-bold">Actor</th>
+                <th className="py-2.5 pr-4 font-bold">Action</th>
+                <th className="py-2.5 text-right font-bold">When</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr
+                  key={entry.id}
+                  className="border-b border-[#EDF1F7] last:border-b-0"
+                >
+                  <td className="py-2.5 pr-4 font-medium text-[#0B0F19]">
+                    {entry.actor}
+                  </td>
+                  <td className="py-2.5 pr-4 text-[#374151]">{entry.action}</td>
+                  <td className="py-2.5 text-right text-xs text-[#6B7280]">
+                    {entry.when}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}

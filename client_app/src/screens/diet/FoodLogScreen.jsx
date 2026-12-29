@@ -1,0 +1,69 @@
+import React from "react";
+import { ScrollView } from "react-native";
+import { DailyNutritionBanner } from "../../components/DailyNutritionBanner";
+import { MealEditorCard } from "../../components/MealEditorCard";
+import { NutritionSummaryCard } from "../../components/NutritionSummaryCard";
+import { ScreenBackground } from "../../components/ScreenBackground";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { useAppContext } from "../../context/AppContext";
+import { formatDateKey, MEAL_SLOTS } from "../../data/mockFoods";
+import { computeDayTotals } from "../../utils/dietCalculations";
+
+/**
+ * 10-DT02 — Food log, today (redesigned).
+ */
+export function FoodLogScreen({ navigation }) {
+  const {
+    nutritionTargets,
+    getDayMeals,
+    updateMealItemQuantity,
+    changeMealItemFood,
+    addMealItem,
+  } = useAppContext();
+
+  const todayKey = formatDateKey(new Date());
+  const dayMeals = getDayMeals(todayKey);
+  const dayTotals = computeDayTotals(dayMeals);
+
+  return (
+    <ScreenBackground>
+      <ScreenHeader
+        title="Food log, today"
+        onBack={() => navigation.goBack()}
+      />
+
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <DailyNutritionBanner
+          title="Calories today"
+          totals={dayTotals}
+          targets={nutritionTargets}
+        />
+
+        {MEAL_SLOTS.map((slot) => (
+          <MealEditorCard
+            key={slot.key}
+            title={slot.label}
+            items={dayMeals[slot.key] || []}
+            onChangeFood={(itemId, foodId) =>
+              changeMealItemFood(todayKey, slot.key, itemId, foodId)
+            }
+            onChangeQty={(itemId, delta) =>
+              updateMealItemQuantity(todayKey, slot.key, itemId, delta)
+            }
+            onAddFood={(foodId) => addMealItem(todayKey, slot.key, foodId)}
+          />
+        ))}
+
+        <NutritionSummaryCard
+          title="Total taken and pending"
+          values={dayTotals}
+          targets={nutritionTargets}
+          mode="remaining"
+        />
+      </ScrollView>
+    </ScreenBackground>
+  );
+}

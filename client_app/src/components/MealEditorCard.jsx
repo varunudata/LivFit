@@ -1,0 +1,303 @@
+import React, { useState } from "react";
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { FOOD_BY_ID, FOOD_LIBRARY } from "../data/mockFoods";
+import { computeMealTotals } from "../utils/dietCalculations";
+import { CARD_SURFACE, COLORS, INPUT_STYLE, SHADOWS } from "../utils/theme";
+
+/**
+ * Editable meal slot card matching 10-DT02 and 11-1-DT03.
+ */
+export function MealEditorCard({
+  title,
+  items = [],
+  onChangeFood,
+  onChangeQty,
+  onAddFood,
+}) {
+  const [pickerItemId, setPickerItemId] = useState(null);
+  const [search, setSearch] = useState("");
+  const totals = computeMealTotals(items);
+
+  const filteredFoods = FOOD_LIBRARY.filter((f) =>
+    f.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  function handleSelectFood(foodId) {
+    if (pickerItemId === "__NEW__") {
+      onAddFood(foodId);
+    } else if (pickerItemId) {
+      onChangeFood(pickerItemId, foodId);
+    }
+    setPickerItemId(null);
+    setSearch("");
+  }
+
+  return (
+    <View
+      style={[
+        {
+          marginBottom: 14,
+          borderRadius: 16,
+          padding: 16,
+        },
+        CARD_SURFACE,
+        SHADOWS.card,
+      ]}
+    >
+      <Text
+        style={{
+          marginBottom: 12,
+          fontSize: 15,
+          fontWeight: "800",
+          color: COLORS.ink,
+        }}
+      >
+        {title}
+      </Text>
+
+      {items.length === 0 ? (
+        <Text style={{ marginBottom: 12, fontSize: 13, color: "#64748B" }}>
+          No foods logged for {title.toLowerCase()} yet.
+        </Text>
+      ) : (
+        items.map((item) => {
+          const food = FOOD_BY_ID[item.foodId];
+          return (
+            <View
+              key={item.id}
+              style={{
+                marginBottom: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <Pressable
+                onPress={() => setPickerItemId(item.id)}
+                style={{
+                  flex: 1,
+                  height: 44,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: COLORS.inputBorder,
+                  backgroundColor: "#FFFFFF",
+                  paddingHorizontal: 12,
+                }}
+              >
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 14,
+                    fontWeight: "500",
+                    color: COLORS.ink,
+                    marginRight: 6,
+                  }}
+                  numberOfLines={1}
+                >
+                  {food?.name || "Select food"}
+                </Text>
+                <Ionicons name="caret-down" size={12} color="#334155" />
+              </Pressable>
+
+              <Pressable
+                onPress={() => onChangeQty(item.id, -1)}
+                accessibilityLabel={`Decrease ${food?.name || "food"} quantity`}
+                style={{
+                  width: 42,
+                  height: 42,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 10,
+                  backgroundColor: COLORS.mutedTile,
+                }}
+              >
+                <Text style={{ fontSize: 20, fontWeight: "700", color: COLORS.ink }}>
+                  −
+                </Text>
+              </Pressable>
+
+              <View style={{ minWidth: 26, alignItems: "center" }}>
+                <Text style={{ fontSize: 15, fontWeight: "800", color: COLORS.ink }}>
+                  {item.quantity}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => onChangeQty(item.id, 1)}
+                accessibilityLabel={`Increase ${food?.name || "food"} quantity`}
+                style={{
+                  width: 42,
+                  height: 42,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 10,
+                  backgroundColor: COLORS.yellow,
+                }}
+              >
+                <Text style={{ fontSize: 20, fontWeight: "700", color: COLORS.ink }}>
+                  +
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })
+      )}
+
+      {items.length > 0 ? (
+        <Text
+          style={{
+            marginBottom: 12,
+            fontSize: 12,
+            lineHeight: 18,
+            color: "#475569",
+          }}
+        >
+          {totals.kcal} kcal, protein {totals.protein} g, carbs {totals.carbs}{" "}
+          g, fat {totals.fat} g, salt {totals.salt} g, fluid {totals.fluid} ml
+        </Text>
+      ) : null}
+
+      <Pressable
+        onPress={() => setPickerItemId("__NEW__")}
+        style={{
+          height: 42,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 10,
+          borderWidth: 1.2,
+          borderStyle: "dashed",
+          borderColor: COLORS.navy,
+          backgroundColor: "#FFFFFF",
+        }}
+      >
+        <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.navy }}>
+          + Add another food
+        </Text>
+      </Pressable>
+
+      <Modal
+        visible={Boolean(pickerItemId)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setPickerItemId(null);
+          setSearch("");
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(5, 7, 15, 0.5)",
+            paddingHorizontal: 20,
+          }}
+        >
+          <View
+            style={[
+              {
+                maxHeight: "74%",
+                width: "100%",
+                borderRadius: 20,
+                backgroundColor: "#FFFFFF",
+                padding: 18,
+              },
+              SHADOWS.modal,
+            ]}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 17, fontWeight: "800", color: COLORS.navy }}>
+                Choose a food
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setPickerItemId(null);
+                  setSearch("");
+                }}
+                style={{ padding: 4 }}
+              >
+                <Ionicons name="close" size={22} color="#334155" />
+              </Pressable>
+            </View>
+
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search food library..."
+              placeholderTextColor="#94A3B8"
+              style={[
+                {
+                  height: 44,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: COLORS.inputBorder,
+                  paddingHorizontal: 14,
+                  fontSize: 14,
+                  color: COLORS.ink,
+                  marginBottom: 10,
+                },
+                INPUT_STYLE,
+              ]}
+            />
+
+            <FlatList
+              data={filteredFoods}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => handleSelectFood(item.id)}
+                  style={{
+                    borderBottomWidth: 1,
+                    borderBottomColor: "#F1F5F9",
+                    paddingVertical: 12,
+                  }}
+                >
+                  <Text
+                    style={{ fontSize: 14, fontWeight: "700", color: COLORS.ink }}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={{ marginTop: 2, fontSize: 12, color: "#64748B" }}>
+                    {item.kcal} kcal · P {item.protein}g · C {item.carbs}g · F{" "}
+                    {item.fat}g · Salt {item.salt}g · Fluid {item.fluid}ml
+                  </Text>
+                </Pressable>
+              )}
+              ListEmptyComponent={
+                <Text
+                  style={{
+                    paddingVertical: 24,
+                    textAlign: "center",
+                    fontSize: 13,
+                    color: "#64748B",
+                  }}
+                >
+                  No matching foods found.
+                </Text>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}

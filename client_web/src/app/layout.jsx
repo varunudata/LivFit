@@ -24,6 +24,9 @@ export default function RootLayout({ children }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F2F5FB] font-sans text-[#0B0F19]">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

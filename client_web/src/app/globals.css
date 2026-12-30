@@ -32,6 +32,39 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* WCAG 2.2 keyboard focus indicators */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #0b3575;
+  outline-offset: 2px;
+}
+
+/* Skip navigation link for keyboard and screen-reader users */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  border-radius: 0.5rem;
+  background: #0b3575;
+  color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(11, 53, 117, 0.25);
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 /* Crisp subtle scrollbars inside tables and modals */
 ::-webkit-scrollbar {
   width: 8px;

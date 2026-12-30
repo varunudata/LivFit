@@ -1,56 +1,49 @@
 "use client";
 
 import { DashboardShell } from "@/components/DashboardShell";
-import { LoadingButton, LoadingLink, Spinner } from "@/components/LoadingButton";
+import { LoadingLink, Spinner } from "@/components/LoadingButton";
 import { useAppContext } from "@/context/AppContext";
 
 /**
  * WEB04 — Overview dashboard wired to GET /api/overview.
  */
 export default function OverviewPage() {
-  const { overview, isLoadingData, dataError, refreshAll } = useAppContext();
+  const { overview, isLoadingData } = useAppContext();
 
   const kpis = [
-    { label: "Users", value: overview.totalUsers },
-    { label: "Donors", value: overview.donors },
-    { label: "Recipients", value: overview.recipients },
-    { label: "Open help requests", value: overview.openHelpRequests },
+    { label: "Users", value: overview.totalUsers, href: "/users" },
+    { label: "Donors", value: overview.donors, href: "/users?role=Donors" },
+    {
+      label: "Recipients",
+      value: overview.recipients,
+      href: "/users?role=Recipients",
+    },
+    {
+      label: "Open help requests",
+      value: overview.openHelpRequests,
+      href: "/help-requests",
+    },
   ];
 
   const attentionRows = overview.needsAttention || [];
 
   return (
     <DashboardShell title="Overview">
-      {dataError ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-        >
-          <span>{dataError}</span>
-          <LoadingButton
-            type="button"
-            loading={isLoadingData}
-            loadingText="Retrying..."
-            spinnerSize="xs"
-            onClick={refreshAll}
-            className="cursor-pointer rounded-lg bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
-          >
-            Retry
-          </LoadingButton>
-        </div>
-      ) : null}
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
-          <div
+          <LoadingLink
             key={kpi.label}
-            className="rounded-2xl border border-[#E6ECF5] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(11,53,117,0.06)]"
+            href={kpi.href}
+            showSpinnerOnRight
+            className="flex w-full items-start justify-between rounded-2xl border border-[#E6ECF5] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(11,53,117,0.06)] transition-all hover:border-[#BFD0EC] hover:shadow-[0_3px_10px_rgba(11,53,117,0.1)]"
           >
-            <p className="text-xs font-medium text-[#4B5563]">{kpi.label}</p>
-            <p className="mt-1.5 text-[28px] font-bold leading-none text-[#0B0F19]">
-              {isLoadingData ? "…" : kpi.value}
-            </p>
-          </div>
+            <div>
+              <p className="text-xs font-medium text-[#4B5563]">{kpi.label}</p>
+              <p className="mt-1.5 text-[28px] font-bold leading-none text-[#0B0F19]">
+                {isLoadingData ? "…" : kpi.value}
+              </p>
+            </div>
+          </LoadingLink>
         ))}
       </div>
 

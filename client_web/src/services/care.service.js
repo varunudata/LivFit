@@ -75,6 +75,15 @@ export const careService = {
     return res.data.data;
   },
 
+  async correctUserRole(userId, { role, reason } = {}) {
+    const payload = { role };
+    if (reason && reason.trim()) {
+      payload.reason = reason.trim();
+    }
+    const res = await apiClient.patch(`/users/${userId}/role`, payload);
+    return res.data.data;
+  },
+
   // --- Diet & Workouts ---
   async getDietSummary({ userId, period = "daily", date }) {
     const params = { period };

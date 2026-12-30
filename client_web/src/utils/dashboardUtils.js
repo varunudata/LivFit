@@ -11,7 +11,11 @@ export function filterAndSortUsers(
   const filtered = users.filter((u) => {
     if (roleFilter === "Donors" && u.type !== "Donor") return false;
     if (roleFilter === "Recipients" && u.type !== "Recipient") return false;
-    if (query && !u.name.toLowerCase().includes(query)) return false;
+    if (query) {
+      const nameMatch = u.name.toLowerCase().includes(query);
+      const emailMatch = u.email ? u.email.toLowerCase().includes(query) : false;
+      if (!nameMatch && !emailMatch) return false;
+    }
     return true;
   });
 
@@ -121,4 +125,28 @@ export function countUnreadThreads(threads) {
 
 export function countOpenHelpRequests(requests) {
   return requests.filter((r) => r.status === "open").length;
+}
+
+/**
+ * Resolves the active Messages thread deterministically so URL query params
+ * and async thread loads stay synchronized without setState-in-useEffect.
+ */
+export function resolveSelectedThreadId(
+  threads,
+  { requestParam = null, userParam = null, manualId = null } = {},
+) {
+  if (!Array.isArray(threads) || threads.length === 0) {
+    return null;
+  }
+  if (manualId && threads.some((t) => t.id === manualId)) {
+    return manualId;
+  }
+  if (requestParam && threads.some((t) => t.id === requestParam)) {
+    return requestParam;
+  }
+  if (userParam) {
+    const byUser = threads.find((t) => t.userId === userParam);
+    if (byUser) return byUser.id;
+  }
+  return threads[0].id;
 }

@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import {
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
@@ -36,6 +37,8 @@ export function WorkoutLibraryScreen({ navigation }) {
     workoutVideos,
     workoutHistory,
     workoutGoals,
+    workspaceRefreshing,
+    refreshWorkspace,
     logCompletedWorkout,
   } = useAppContext();
 
@@ -68,6 +71,14 @@ export function WorkoutLibraryScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={workspaceRefreshing}
+            onRefresh={refreshWorkspace}
+            tintColor={COLORS.navy}
+            colors={[COLORS.navy]}
+          />
+        }
       >
         {/* Weekly streak card */}
         <View
@@ -161,26 +172,47 @@ export function WorkoutLibraryScreen({ navigation }) {
             gap: 10,
           }}
         >
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search workouts"
-            placeholderTextColor="#64748B"
+          <View
             style={[
               {
                 flex: 1,
                 height: 48,
+                flexDirection: "row",
+                alignItems: "center",
                 borderRadius: 24,
                 borderWidth: 1,
                 borderColor: COLORS.inputBorder,
                 backgroundColor: "#FFFFFF",
-                paddingHorizontal: 18,
-                fontSize: 14,
-                color: COLORS.ink,
+                paddingHorizontal: 16,
               },
-              INPUT_STYLE,
             ]}
-          />
+          >
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search workouts"
+              placeholderTextColor="#64748B"
+              accessibilityLabel="Search workouts"
+              style={[
+                {
+                  flex: 1,
+                  height: 46,
+                  fontSize: 14,
+                  color: COLORS.ink,
+                },
+                INPUT_STYLE,
+              ]}
+            />
+            {search.length > 0 ? (
+              <Pressable
+                onPress={() => setSearch("")}
+                accessibilityLabel="Clear workout search"
+                style={{ paddingLeft: 6 }}
+              >
+                <Ionicons name="close-circle" size={18} color="#94A3B8" />
+              </Pressable>
+            ) : null}
+          </View>
 
           <LoadingTouchable
             activeOpacity={0.86}
@@ -264,7 +296,9 @@ export function WorkoutLibraryScreen({ navigation }) {
                 color: COLORS.ink,
               }}
             >
-              No matching workouts
+              {workoutVideos.length === 0
+                ? "No workout videos yet"
+                : "No matching workouts"}
             </Text>
             <Text
               style={{
@@ -274,22 +308,43 @@ export function WorkoutLibraryScreen({ navigation }) {
                 color: COLORS.muted,
               }}
             >
-              Try adjusting your search or filter selections.
+              {workoutVideos.length === 0
+                ? "Pull down to refresh or check back after your care team adds guided videos."
+                : "Try adjusting your search or filter selections."}
             </Text>
-            <Pressable
-              onPress={clearAllFilters}
-              style={{
-                marginTop: 16,
-                borderRadius: 12,
-                backgroundColor: COLORS.navy,
-                paddingHorizontal: 18,
-                paddingVertical: 10,
-              }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>
-                Reset filters
-              </Text>
-            </Pressable>
+            {workoutVideos.length === 0 ? (
+              <LoadingTouchable
+                loading={workspaceRefreshing}
+                spinnerColor="#FFFFFF"
+                onPress={refreshWorkspace}
+                style={{
+                  marginTop: 16,
+                  borderRadius: 12,
+                  backgroundColor: COLORS.navy,
+                  paddingHorizontal: 18,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>
+                  Refresh library
+                </Text>
+              </LoadingTouchable>
+            ) : (
+              <Pressable
+                onPress={clearAllFilters}
+                style={{
+                  marginTop: 16,
+                  borderRadius: 12,
+                  backgroundColor: COLORS.navy,
+                  paddingHorizontal: 18,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>
+                  Reset filters
+                </Text>
+              </Pressable>
+            )}
           </View>
         ) : (
           WORKOUT_CATEGORIES.map((category) => {
@@ -364,6 +419,7 @@ export function WorkoutLibraryScreen({ navigation }) {
                           />
                         </View>
                         <Text
+                          numberOfLines={2}
                           style={{
                             marginTop: 8,
                             textAlign: "center",

@@ -17,6 +17,27 @@ export function RecipesScreen({ navigation }) {
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
+        <View
+          style={{
+            alignSelf: "flex-start",
+            marginBottom: 8,
+            borderRadius: 999,
+            backgroundColor: "#FEF3C7",
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 10.5,
+              fontWeight: "800",
+              letterSpacing: 0.8,
+              color: "#92400E",
+            }}
+          >
+            SAMPLE REFERENCE
+          </Text>
+        </View>
         <Text
           style={{
             marginBottom: 16,
@@ -25,7 +46,8 @@ export function RecipesScreen({ navigation }) {
             color: COLORS.muted,
           }}
         >
-          Healthy dishes curated for gentle recovery nutrition.
+          General reference recipe examples for recovery nutrition. Always
+          follow guidance from your care team.
         </Text>
 
         {SAMPLE_RECIPES.map((recipe) => (

@@ -53,9 +53,29 @@ export function FindBuddyScreen({ navigation }) {
           >
             <Ionicons name="people-outline" size={30} color={COLORS.navy} />
           </View>
+          <View
+            style={{
+              marginTop: 14,
+              borderRadius: 999,
+              backgroundColor: "#E0E7FF",
+              paddingHorizontal: 12,
+              paddingVertical: 4,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 10.5,
+                fontWeight: "800",
+                letterSpacing: 0.8,
+                color: COLORS.navy,
+              }}
+            >
+              COMING SOON
+            </Text>
+          </View>
           <Text
             style={{
-              marginTop: 16,
+              marginTop: 10,
               fontSize: 19,
               fontWeight: "800",
               color: COLORS.navy,

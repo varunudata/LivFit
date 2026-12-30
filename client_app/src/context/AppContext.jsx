@@ -186,6 +186,8 @@ export function AppProvider({ children }) {
   const [helpRequests, setHelpRequests] = useState([]);
   const [helpRequestsLoading, setHelpRequestsLoading] = useState(false);
   const [helpRequestsError, setHelpRequestsError] = useState("");
+  const [workspaceRefreshing, setWorkspaceRefreshing] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState("");
 
   useEffect(() => {
     dietLogsRef.current = dietLogsByDate;
@@ -204,47 +206,68 @@ export function AppProvider({ children }) {
     setHelpRequests([]);
     setHelpRequestsLoading(false);
     setHelpRequestsError("");
+    setWorkspaceRefreshing(false);
+    setWorkspaceError("");
   }, []);
 
   const loadUserWorkspace = useCallback(async () => {
     const todayKey = formatDateKey(new Date());
     const fromKey = shiftDateKey(todayKey, -45);
 
-    const [
-      foodsRes,
-      dietRes,
-      videosRes,
-      workoutsRes,
-      progressRes,
-      settingsRes,
-      helpRes,
-    ] = await Promise.all([
-      careApiService.getFoods(),
-      careApiService.getDietLogs({ from: fromKey, to: todayKey }),
-      careApiService.getVideos(),
-      careApiService.getWorkoutSessions(),
-      careApiService.getProgressEntries(),
-      careApiService.getSettings(),
-      careApiService.getHelpRequests().catch(() => null),
-    ]);
+    try {
+      const [
+        foodsRes,
+        dietRes,
+        videosRes,
+        workoutsRes,
+        progressRes,
+        settingsRes,
+        helpRes,
+      ] = await Promise.all([
+        careApiService.getFoods(),
+        careApiService.getDietLogs({ from: fromKey, to: todayKey }),
+        careApiService.getVideos(),
+        careApiService.getWorkoutSessions(),
+        careApiService.getProgressEntries(),
+        careApiService.getSettings(),
+        careApiService.getHelpRequests().catch(() => null),
+      ]);
 
-    if (Array.isArray(foodsRes) && foodsRes.length > 0) {
-      setFoodLibrary(foodsRes.map(mapFoodFromApi));
-    }
-    const nextDietMap = buildDietMapFromLogs(dietRes);
-    dietLogsRef.current = nextDietMap;
-    setDietLogsByDate(nextDietMap);
-    setWorkoutVideos((videosRes || []).map(mapVideoFromApi));
-    setWorkoutHistory(workoutsRes || []);
-    setJournalEntries(progressRes || []);
-    if (settingsRes?.dailyTargets) {
-      setRemoteTargets(settingsRes.dailyTargets);
-    }
-    if (Array.isArray(helpRes)) {
-      setHelpRequests(helpRes.map(normalizeHelpRequest));
-      setHelpRequestsError("");
+      if (Array.isArray(foodsRes) && foodsRes.length > 0) {
+        setFoodLibrary(foodsRes.map(mapFoodFromApi));
+      }
+      const nextDietMap = buildDietMapFromLogs(dietRes);
+      dietLogsRef.current = nextDietMap;
+      setDietLogsByDate(nextDietMap);
+      setWorkoutVideos((videosRes || []).map(mapVideoFromApi));
+      setWorkoutHistory(workoutsRes || []);
+      setJournalEntries(progressRes || []);
+      if (settingsRes?.dailyTargets) {
+        setRemoteTargets(settingsRes.dailyTargets);
+      }
+      if (Array.isArray(helpRes)) {
+        setHelpRequests(helpRes.map(normalizeHelpRequest));
+        setHelpRequestsError("");
+      }
+      setWorkspaceError("");
+    } catch (err) {
+      setWorkspaceError(
+        extractApiErrorMessage(err, "Unable to sync your latest data."),
+      );
+      throw err;
     }
   }, []);
+
+  const refreshWorkspace = useCallback(async () => {
+    setWorkspaceRefreshing(true);
+    try {
+      await loadUserWorkspace();
+    } catch {
+      // workspaceError state handles UI feedback cleanly
+    } finally {
+      setWorkspaceRefreshing(false);
+    }
+  }, [loadUserWorkspace]);
 
   // Restore session on app launch from SecureStore
   useEffect(() => {
@@ -538,6 +561,11 @@ export function AppProvider({ children }) {
     return created;
   }
 
+  async function deleteJournalEntry(entryId) {
+    await careApiService.deleteProgressEntry(entryId);
+    setJournalEntries((prev) => prev.filter((e) => e.id !== entryId));
+  }
+
   // --- Help Requests & Care Team Messages ---
   const refreshHelpRequests = useCallback(async () => {
     setHelpRequestsLoading(true);
@@ -607,7 +635,10 @@ export function AppProvider({ children }) {
         helpRequests,
         helpRequestsLoading,
         helpRequestsError,
+        workspaceRefreshing,
+        workspaceError,
         loadUserWorkspace,
+        refreshWorkspace,
         login,
         registerAccount,
         selectRole,
@@ -622,6 +653,7 @@ export function AppProvider({ children }) {
         logCompletedWorkout,
         toggleChecklistItem,
         addJournalEntry,
+        deleteJournalEntry,
         refreshHelpRequests,
         createHelpRequest,
         replyToHelpRequest,

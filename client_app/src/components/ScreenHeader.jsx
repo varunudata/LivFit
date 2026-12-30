@@ -36,7 +36,10 @@ export function ScreenHeader({ title, onBack, rightElement }) {
           />
         ) : null}
         <Text
+          accessibilityRole="header"
+          numberOfLines={1}
           style={{
+            flexShrink: 1,
             fontSize: 23,
             fontWeight: "800",
             color: COLORS.navy,

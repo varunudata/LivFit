@@ -104,6 +104,12 @@ export function computeWorkoutPeriodSummary(workoutHistory, dateKeys, targetSess
   };
 }
 
+export function isValidExternalVideoUrl(url) {
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  return /^https?:\/\/\S+$/i.test(trimmed);
+}
+
 export function formatMinutesToDuration(totalMinutes) {
   const hrs = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;

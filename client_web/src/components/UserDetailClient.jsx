@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { FoodEatenModal } from "@/components/FoodEatenModal";
 import { LoadingButton, LoadingLink, Spinner } from "@/components/LoadingButton";
+import { Modal } from "@/components/Modal";
 import { PeriodStepper } from "@/components/PeriodStepper";
 import { SegmentedTabs } from "@/components/SegmentedTabs";
 import { WorkoutSummaryModal } from "@/components/WorkoutSummaryModal";
@@ -32,16 +33,21 @@ function todayDateKey() {
 
 /**
  * Handles WEB08–WEB14-1 wired to real backend APIs:
- * GET /api/users/:id, GET /api/diet/summary, GET /api/workouts/summary.
+ * GET /api/users/:id, GET /api/diet/summary, GET /api/workouts/summary,
+ * plus Admin-only PATCH /api/users/:id/role correction.
  */
 export function UserDetailClient() {
   const params = useParams();
   const userId = typeof params?.id === "string" ? params.id : "";
-  const { isAuthenticated, dailyTargets } = useAppContext();
+  const { isAuthenticated, dailyTargets, staffProfile, refreshAll } =
+    useAppContext();
+
+  const isAdmin = staffProfile?.rawRole === "ADMIN";
 
   const [userDetail, setUserDetail] = useState(null);
   const [userLoading, setUserLoading] = useState(true);
   const [userError, setUserError] = useState("");
+  const [banner, setBanner] = useState(null);
 
   const [mainTab, setMainTab] = useState("Summary");
   const [dietPeriodTab, setDietPeriodTab] = useState("Daily");
@@ -51,13 +57,21 @@ export function UserDetailClient() {
   const [workoutDateKey, setWorkoutDateKey] = useState(todayDateKey);
 
   const [dietSummary, setDietSummary] = useState(null);
+  const [dietError, setDietError] = useState("");
   const [workoutSummary, setWorkoutSummary] = useState(null);
+  const [workoutError, setWorkoutError] = useState("");
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [tabLoading, setTabLoading] = useState(false);
   const [dietStepDir, setDietStepDir] = useState(null);
   const [workoutStepDir, setWorkoutStepDir] = useState(null);
 
   const [foodModalData, setFoodModalData] = useState(null);
   const [workoutModalData, setWorkoutModalData] = useState(null);
+
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [roleReason, setRoleReason] = useState("");
+  const [roleError, setRoleError] = useState("");
+  const [roleSaving, setRoleSaving] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated || !userId) return undefined;
@@ -70,6 +84,9 @@ export function UserDetailClient() {
         if (!active) return;
         setUserDetail({
           id: u.id,
+          email: u.email || "",
+          phone: u.profile?.phone || "",
+          status: u.status || "ACTIVE",
           name:
             u.profile?.displayName ||
             `${u.profile?.firstName || ""} ${u.profile?.lastName || ""}`.trim() ||
@@ -107,6 +124,7 @@ export function UserDetailClient() {
     let active = true;
     (async () => {
       setTabLoading(true);
+      setDietError("");
       try {
         const data = await careService.getDietSummary({
           userId,
@@ -114,8 +132,13 @@ export function UserDetailClient() {
           date: dietDateKey,
         });
         if (active) setDietSummary(data);
-      } catch {
-        if (active) setDietSummary(null);
+      } catch (err) {
+        if (active) {
+          setDietSummary(null);
+          setDietError(
+            extractApiErrorMessage(err, "Unable to load diet summary."),
+          );
+        }
       } finally {
         if (active) {
           setTabLoading(false);
@@ -127,13 +150,14 @@ export function UserDetailClient() {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, userId, mainTab, dietPeriodTab, dietDateKey]);
+  }, [isAuthenticated, userId, mainTab, dietPeriodTab, dietDateKey, reloadNonce]);
 
   useEffect(() => {
     if (!isAuthenticated || !userId || mainTab !== "Workout") return undefined;
     let active = true;
     (async () => {
       setTabLoading(true);
+      setWorkoutError("");
       try {
         const data = await careService.getWorkoutSummary({
           userId,
@@ -141,8 +165,13 @@ export function UserDetailClient() {
           date: workoutDateKey,
         });
         if (active) setWorkoutSummary(data);
-      } catch {
-        if (active) setWorkoutSummary(null);
+      } catch (err) {
+        if (active) {
+          setWorkoutSummary(null);
+          setWorkoutError(
+            extractApiErrorMessage(err, "Unable to load workout summary."),
+          );
+        }
       } finally {
         if (active) {
           setTabLoading(false);
@@ -154,7 +183,43 @@ export function UserDetailClient() {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, userId, mainTab, workoutPeriodTab, workoutDateKey]);
+  }, [isAuthenticated, userId, mainTab, workoutPeriodTab, workoutDateKey, reloadNonce]);
+
+  async function handleConfirmRoleCorrection() {
+    if (!userDetail || roleSaving) return;
+    const nextRole = userDetail.role === "DONOR" ? "RECIPIENT" : "DONOR";
+    setRoleError("");
+    setRoleSaving(true);
+    try {
+      const res = await careService.correctUserRole(userDetail.id, {
+        role: nextRole,
+        reason: roleReason,
+      });
+      const updatedRole = res?.user?.role || nextRole;
+      setUserDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              role: updatedRole,
+              type: updatedRole === "DONOR" ? "Donor" : "Recipient",
+              meldAtSetup:
+                updatedRole === "RECIPIENT" ? prev.meldAtSetup : null,
+            }
+          : prev,
+      );
+      setRoleModalOpen(false);
+      setRoleReason("");
+      setBanner({
+        type: "success",
+        text: `Role updated to ${updatedRole === "DONOR" ? "Donor" : "Recipient"} and recorded in the audit log.`,
+      });
+      refreshAll().catch(() => {});
+    } catch (err) {
+      setRoleError(extractApiErrorMessage(err, "Failed to update user role."));
+    } finally {
+      setRoleSaving(false);
+    }
+  }
 
   const pageTitle =
     mainTab === "Diet"
@@ -183,8 +248,11 @@ export function UserDetailClient() {
         >
           ‹ All users
         </LoadingLink>
-        <div className="mt-6 rounded-2xl border border-[#E6ECF5] bg-white p-10 text-center">
-          <p className="text-base font-bold text-[#0B0F19]">
+        <div
+          role="alert"
+          className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-10 text-center"
+        >
+          <p className="text-base font-bold text-red-700">
             {userError || "User not found"}
           </p>
         </div>
@@ -194,6 +262,10 @@ export function UserDetailClient() {
 
   const calTarget = dailyTargets?.calories || 2200;
   const protTarget = dailyTargets?.protein || 90;
+  const nextRoleLabel =
+    userDetail.role === "DONOR" ? "Recipient" : "Donor";
+  const canCorrectRole =
+    isAdmin && (userDetail.role === "DONOR" || userDetail.role === "RECIPIENT");
 
   return (
     <DashboardShell title={pageTitle}>
@@ -205,9 +277,60 @@ export function UserDetailClient() {
           ‹ All users
         </LoadingLink>
 
-        <h2 className="mt-3 text-[18px] font-bold text-[#0B0F19]">
-          {formatUserSubtitle(userDetail)}
-        </h2>
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[18px] font-bold text-[#0B0F19]">
+                {formatUserSubtitle(userDetail)}
+              </h2>
+              {userDetail.status && userDetail.status !== "ACTIVE" ? (
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                  {userDetail.status}
+                </span>
+              ) : null}
+            </div>
+            {userDetail.email || userDetail.phone ? (
+              <p className="mt-1 text-xs text-[#4B5563]">
+                {[userDetail.email, userDetail.phone].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <LoadingLink
+              href={`/messages?user=${userDetail.id}`}
+              className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#0B3575] transition-colors hover:bg-[#EAF0FA]"
+            >
+              Messages
+            </LoadingLink>
+            {canCorrectRole ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setRoleReason("");
+                  setRoleError("");
+                  setRoleModalOpen(true);
+                }}
+                className="cursor-pointer rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#0B3575] transition-colors hover:bg-[#EAF0FA]"
+              >
+                Correct role
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {banner ? (
+          <div
+            role={banner.type === "error" ? "alert" : "status"}
+            className={`mt-4 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+              banner.type === "error"
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            {banner.text}
+          </div>
+        ) : null}
 
         <div className="mt-4">
           <SegmentedTabs
@@ -336,6 +459,22 @@ export function UserDetailClient() {
             <div className="mt-6 flex items-center justify-center gap-2.5 rounded-2xl border border-[#E6ECF5] bg-white p-8 text-sm text-[#4B5563]">
               <Spinner size="sm" className="text-[#0B3575]" />
               <span>Loading diet records...</span>
+            </div>
+          ) : dietError ? (
+            <div
+              role="alert"
+              className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700"
+            >
+              <span>{dietError}</span>
+              <LoadingButton
+                type="button"
+                spinnerSize="xs"
+                loading={tabLoading}
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="cursor-pointer rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+              >
+                Retry
+              </LoadingButton>
             </div>
           ) : dietPeriodTab === "Daily" ? (
             <>
@@ -536,6 +675,22 @@ export function UserDetailClient() {
               <Spinner size="sm" className="text-[#0B3575]" />
               <span>Loading workout records...</span>
             </div>
+          ) : workoutError ? (
+            <div
+              role="alert"
+              className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700"
+            >
+              <span>{workoutError}</span>
+              <LoadingButton
+                type="button"
+                spinnerSize="xs"
+                loading={tabLoading}
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="cursor-pointer rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+              >
+                Retry
+              </LoadingButton>
+            </div>
           ) : workoutPeriodTab === "Daily" ? (
             <div className="mt-5 overflow-hidden rounded-2xl border border-[#E6ECF5] bg-white shadow-[0_1px_3px_rgba(11,53,117,0.06)]">
               <div className="overflow-x-auto">
@@ -675,6 +830,84 @@ export function UserDetailClient() {
         data={workoutModalData}
         onClose={() => setWorkoutModalData(null)}
       />
+
+      {canCorrectRole ? (
+        <Modal
+          open={roleModalOpen}
+          title="Correct patient role"
+          subtitle={`Change ${userDetail.name} from ${userDetail.type} to ${nextRoleLabel}.`}
+          onClose={() => setRoleModalOpen(false)}
+          preventClose={roleSaving}
+          maxWidthClass="max-w-[480px]"
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+              This action updates the user&apos;s account role immediately and
+              records an entry in the Admin audit log. Only Admins can perform
+              role corrections.
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-[#E6ECF5] bg-[#F8FAFD] px-4 py-3 text-sm">
+              <div>
+                <p className="text-xs text-[#64748B]">Current role</p>
+                <p className="font-bold text-[#0B0F19]">{userDetail.type}</p>
+              </div>
+              <span className="text-[#64748B]" aria-hidden="true">→</span>
+              <div className="text-right">
+                <p className="text-xs text-[#64748B]">New role</p>
+                <p className="font-bold text-[#0B3575]">{nextRoleLabel}</p>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="role-correction-reason"
+                className="block text-sm font-medium text-[#0B0F19]"
+              >
+                Reason for correction (optional)
+              </label>
+              <textarea
+                id="role-correction-reason"
+                rows={3}
+                maxLength={500}
+                value={roleReason}
+                onChange={(e) => setRoleReason(e.target.value)}
+                placeholder="e.g. Selected wrong role during onboarding"
+                className="mt-1.5 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 py-2.5 text-sm text-[#0B0F19] outline-none focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15"
+              />
+            </div>
+
+            {roleError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700"
+              >
+                {roleError}
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setRoleModalOpen(false)}
+                disabled={roleSaving}
+                className="cursor-pointer rounded-lg px-4 py-2.5 text-sm font-semibold text-[#0B3575] hover:bg-[#F2F5FB] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <LoadingButton
+                type="button"
+                loading={roleSaving}
+                loadingText="Updating..."
+                onClick={handleConfirmRoleCorrection}
+                className="cursor-pointer rounded-lg bg-[#0B3575] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#082A5E]"
+              >
+                Confirm change
+              </LoadingButton>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </DashboardShell>
   );
 }

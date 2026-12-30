@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Modal, Pressable, Text, View } from "react-native";
+import { Image, Linking, Modal, Pressable, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { APP_IMAGES } from "../utils/assets";
 import { COLORS, SHADOWS } from "../utils/theme";
+import { isValidExternalVideoUrl } from "../utils/workoutCalculations";
 import { GradientButton } from "./GradientButton";
+import { LoadingTouchable } from "./LoadingTouchable";
 
 /**
  * Video player modal matching 16-0-WB04 (Video player) and 16-1-WB05 (Workout completed).
@@ -21,6 +23,7 @@ export function WorkoutVideoModal({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showCelebration, setShowCelebration] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [openingVideo, setOpeningVideo] = useState(false);
   const [saveError, setSaveError] = useState("");
   const isMountedRef = useRef(true);
 
@@ -51,9 +54,34 @@ export function WorkoutVideoModal({
 
   if (!video) return null;
 
+  const hasExternalUrl = isValidExternalVideoUrl(video.videoUrl);
   const firstName = (userName || "FRIEND").split(" ")[0].toUpperCase();
   const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const secs = String(elapsedSeconds % 60).padStart(2, "0");
+
+  async function handleOpenVideoLink() {
+    if (!hasExternalUrl || openingVideo) return;
+    setOpeningVideo(true);
+    setSaveError("");
+    try {
+      const supported = await Linking.canOpenURL(video.videoUrl.trim());
+      if (!supported) {
+        if (isMountedRef.current) {
+          setSaveError("Cannot open this video link on your device.");
+        }
+        return;
+      }
+      await Linking.openURL(video.videoUrl.trim());
+    } catch {
+      if (isMountedRef.current) {
+        setSaveError("Unable to open the external video link.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setOpeningVideo(false);
+      }
+    }
+  }
 
   async function handleDonePress() {
     setIsPlaying(false);
@@ -208,6 +236,39 @@ export function WorkoutVideoModal({
             >
               {video.description}
             </Text>
+
+            {hasExternalUrl ? (
+              <View style={{ marginTop: 12, alignItems: "center" }}>
+                <LoadingTouchable
+                  loading={openingVideo}
+                  spinnerColor={COLORS.navy}
+                  onPress={handleOpenVideoLink}
+                  accessibilityLabel="Watch external workout video"
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: COLORS.navy,
+                    backgroundColor: "rgba(255,255,255,0.9)",
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                  }}
+                >
+                  <Ionicons name="open-outline" size={15} color={COLORS.navy} />
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: "700",
+                      color: COLORS.navy,
+                    }}
+                  >
+                    Watch video link
+                  </Text>
+                </LoadingTouchable>
+              </View>
+            ) : null}
 
             {saveError ? (
               <Text

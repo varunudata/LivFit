@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Alert, Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { GradientButton } from "../../components/GradientButton";
@@ -15,7 +15,14 @@ import { COLORS, SCRIPT_FONT, SHADOWS } from "../../utils/theme";
  * 07-ONB02 — Home dashboard screen (Donor & Recipient entry point).
  */
 export function HomeDashboardScreen({ navigation }) {
-  const { user, helpRequests = [], logout } = useAppContext();
+  const {
+    user,
+    helpRequests = [],
+    workspaceError,
+    workspaceRefreshing,
+    refreshWorkspace,
+    logout,
+  } = useAppContext();
   const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
   const [loggingOut, setLoggingOut] = useState(false);
   const isMountedRef = useRef(true);
@@ -30,7 +37,7 @@ export function HomeDashboardScreen({ navigation }) {
     };
   }, []);
 
-  async function handleLogout() {
+  async function performLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
@@ -42,6 +49,18 @@ export function HomeDashboardScreen({ navigation }) {
         setLoggingOut(false);
       }
     }
+  }
+
+  function handleLogoutPress() {
+    if (loggingOut) return;
+    Alert.alert(
+      "Sign out",
+      "Are you sure you want to sign out of LivFit?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Sign out", style: "destructive", onPress: performLogout },
+      ],
+    );
   }
 
   return (
@@ -113,18 +132,58 @@ export function HomeDashboardScreen({ navigation }) {
           loading={loggingOut}
           replaceContent
           spinnerColor="#64748B"
-          onPress={handleLogout}
+          onPress={handleLogoutPress}
           accessibilityLabel="Sign out"
           style={{
             width: 38,
             height: 38,
+            borderRadius: 12,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name="chevron-back" size={24} color="#64748B" />
+          <Ionicons name="log-out-outline" size={22} color="#64748B" />
         </LoadingTouchable>
       </View>
+
+      {workspaceError ? (
+        <View
+          style={{
+            marginHorizontal: 20,
+            marginTop: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: "#FECACA",
+            backgroundColor: "#FEF2F2",
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+          }}
+        >
+          <Text style={{ flex: 1, fontSize: 12, color: "#B91C1C" }}>
+            {workspaceError}
+          </Text>
+          <LoadingTouchable
+            loading={workspaceRefreshing}
+            spinnerColor="#B91C1C"
+            onPress={refreshWorkspace}
+            accessibilityLabel="Retry syncing data"
+            style={{
+              borderRadius: 8,
+              backgroundColor: "#FFFFFF",
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: "700", color: "#B91C1C" }}>
+              Retry
+            </Text>
+          </LoadingTouchable>
+        </View>
+      ) : null}
 
       <View
         style={{
@@ -148,6 +207,8 @@ export function HomeDashboardScreen({ navigation }) {
 
         <Pressable
           onPress={() => navigation.navigate("EditProfile")}
+          accessibilityRole="button"
+          accessibilityLabel="Open profile settings"
           style={{ marginTop: 12, alignItems: "center" }}
         >
           <View
@@ -171,8 +232,10 @@ export function HomeDashboardScreen({ navigation }) {
             />
           </View>
           <Text
+            numberOfLines={2}
             style={{
               marginTop: 12,
+              textAlign: "center",
               fontSize: 14,
               fontWeight: "600",
               letterSpacing: 2,

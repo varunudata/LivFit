@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView } from "react-native";
+import { RefreshControl, ScrollView } from "react-native";
 import { DailyNutritionBanner } from "../../components/DailyNutritionBanner";
 import { MealEditorCard } from "../../components/MealEditorCard";
 import { NutritionSummaryCard } from "../../components/NutritionSummaryCard";
@@ -8,6 +8,7 @@ import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAppContext } from "../../context/AppContext";
 import { formatDateKey, MEAL_SLOTS } from "../../data/mockFoods";
 import { buildFoodMap, computeDayTotals } from "../../utils/dietCalculations";
+import { COLORS } from "../../utils/theme";
 
 /**
  * 10-DT02 — Food log, today (redesigned).
@@ -16,6 +17,8 @@ export function FoodLogScreen({ navigation }) {
   const {
     foodLibrary,
     nutritionTargets,
+    workspaceRefreshing,
+    refreshWorkspace,
     getDayMeals,
     updateMealItemQuantity,
     changeMealItemFood,
@@ -37,6 +40,14 @@ export function FoodLogScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={workspaceRefreshing}
+            onRefresh={refreshWorkspace}
+            tintColor={COLORS.navy}
+            colors={[COLORS.navy]}
+          />
+        }
       >
         <DailyNutritionBanner
           title="Calories today"

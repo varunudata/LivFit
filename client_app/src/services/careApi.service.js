@@ -51,6 +51,11 @@ export const careApiService = {
     return res.data.data.item;
   },
 
+  async deleteProgressEntry(entryId) {
+    const res = await apiClient.delete(`/progress/${entryId}`);
+    return res.data.data;
+  },
+
   async getSettings() {
     const res = await apiClient.get("/settings");
     return res.data.data;

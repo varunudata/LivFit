@@ -6,6 +6,7 @@ export async function getOverviewStats(requester) {
   const scopedIds = await getAssignedPatientIdsIfScoped(requester);
   const patientWhere = {
     role: { in: PATIENT_ROLES },
+    status: "ACTIVE",
     ...(scopedIds ? { id: { in: scopedIds } } : {}),
   };
 
@@ -92,7 +93,7 @@ export async function getOverviewStats(requester) {
       userName: displayName,
       reason: `Asked for help: ${req.subject}`,
       actionLabel: "Reply",
-      href: `/messages?user=${req.userId}`,
+      href: `/messages?request=${req.id}&user=${req.userId}`,
     });
   }
 

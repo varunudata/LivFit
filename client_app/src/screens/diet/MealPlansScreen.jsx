@@ -17,6 +17,27 @@ export function MealPlansScreen({ navigation }) {
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
+        <View
+          style={{
+            alignSelf: "flex-start",
+            marginBottom: 8,
+            borderRadius: 999,
+            backgroundColor: "#FEF3C7",
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 10.5,
+              fontWeight: "800",
+              letterSpacing: 0.8,
+              color: "#92400E",
+            }}
+          >
+            SAMPLE REFERENCE
+          </Text>
+        </View>
         <Text
           style={{
             marginBottom: 16,
@@ -25,7 +46,7 @@ export function MealPlansScreen({ navigation }) {
             color: COLORS.muted,
           }}
         >
-          Sample reference meal plans. Personalized nutritionist-assigned
+          General reference meal plans only. Personalized nutritionist-assigned
           plans are not yet enabled.
         </Text>
 

@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { BottomNavBar } from "../../components/BottomNavBar";
 import { GradientButton } from "../../components/GradientButton";
 import { ScreenBackground } from "../../components/ScreenBackground";
@@ -69,6 +76,10 @@ export function UploadWorkoutScreen({ navigation }) {
     <ScreenBackground edges={["top"]}>
       <ScreenHeader title="Upload workout" onBack={() => navigation.goBack()} />
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28 }}
         keyboardShouldPersistTaps="handled"
@@ -197,6 +208,7 @@ export function UploadWorkoutScreen({ navigation }) {
           />
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <BottomNavBar navigation={navigation} activeRoute="UploadWorkout" />
     </ScreenBackground>

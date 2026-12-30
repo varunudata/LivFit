@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { DataTableCard } from "../../components/DataTableCard";
 import { GradientButton } from "../../components/GradientButton";
 import { PeriodStepper } from "../../components/PeriodStepper";
@@ -48,7 +48,12 @@ function formatWeekRangeLabel(weekKeys) {
  */
 export function WorkoutProgressScreen({ navigation }) {
   const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
-  const { workoutHistory, workoutGoals } = useAppContext();
+  const {
+    workoutHistory,
+    workoutGoals,
+    workspaceRefreshing,
+    refreshWorkspace,
+  } = useAppContext();
   const todayDate = new Date();
   const todayKey = formatDateKey(todayDate);
 
@@ -192,6 +197,14 @@ export function WorkoutProgressScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={workspaceRefreshing}
+            onRefresh={refreshWorkspace}
+            tintColor={COLORS.navy}
+            colors={[COLORS.navy]}
+          />
+        }
       >
         <SegmentedTabs
           options={[
@@ -430,7 +443,7 @@ export function WorkoutProgressScreen({ navigation }) {
               ]}
             >
               <Text style={{ fontSize: 13, color: COLORS.slate }}>
-                Sample data. Arrows move one period at a time.
+                Use arrows to move one period at a time.
               </Text>
             </View>
 
@@ -520,7 +533,7 @@ export function WorkoutProgressScreen({ navigation }) {
               ]}
             >
               <Text style={{ fontSize: 13, color: COLORS.slate }}>
-                Sample data. Arrows move one period at a time.
+                Use arrows to move one period at a time.
               </Text>
             </View>
 

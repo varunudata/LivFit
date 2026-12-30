@@ -5,10 +5,14 @@ import { COLORS } from "../utils/theme";
 
 export function ProgressBar({ progress = 0, tone = "navy", height = 8 }) {
   const clamped = Math.max(0, Math.min(1, progress));
-  const widthPct = `${Math.round(clamped * 100)}%`;
+  const pct = Math.round(clamped * 100);
+  const widthPct = `${pct}%`;
 
   return (
     <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: pct }}
       style={{
         width: "100%",
         height,

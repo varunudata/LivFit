@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -36,7 +39,7 @@ export function EditProfileScreen({ navigation }) {
     user?.surgeryWeek !== undefined ? String(user.surgeryWeek) : "",
   );
   const [errors, setErrors] = useState({});
-  const [savedBanner, setSavedBanner] = useState("");
+  const [savedBanner, setSavedBanner] = useState(null);
   const [meldVisible, setMeldVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -66,7 +69,7 @@ export function EditProfileScreen({ navigation }) {
         phone: fieldErrors.phone?.[0],
         surgeryWeek: fieldErrors.surgeryWeek?.[0],
       });
-      setSavedBanner("");
+      setSavedBanner(null);
       return;
     }
 
@@ -75,11 +78,17 @@ export function EditProfileScreen({ navigation }) {
     try {
       await updateProfile(parsed.data);
       if (isMountedRef.current) {
-        setSavedBanner("Profile saved to LivFit server.");
+        setSavedBanner({
+          type: "success",
+          text: "Profile saved to LivFit server.",
+        });
       }
     } catch {
       if (isMountedRef.current) {
-        setSavedBanner("Failed to save profile. Please try again.");
+        setSavedBanner({
+          type: "error",
+          text: "Failed to save profile. Please try again.",
+        });
       }
     } finally {
       if (isMountedRef.current) {
@@ -88,7 +97,7 @@ export function EditProfileScreen({ navigation }) {
     }
   }
 
-  async function handleLogout() {
+  async function performLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
@@ -100,6 +109,14 @@ export function EditProfileScreen({ navigation }) {
         setLoggingOut(false);
       }
     }
+  }
+
+  function handleLogout() {
+    if (loggingOut) return;
+    Alert.alert("Log out", "Are you sure you want to log out of LivFit?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Log out", style: "destructive", onPress: performLogout },
+    ]);
   }
 
   return (
@@ -139,6 +156,10 @@ export function EditProfileScreen({ navigation }) {
         </LoadingTouchable>
       </View>
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 28 }}
         keyboardShouldPersistTaps="handled"
@@ -231,7 +252,7 @@ export function EditProfileScreen({ navigation }) {
               value={fullName}
               onChangeText={(t) => {
                 setFullName(t);
-                setSavedBanner("");
+                setSavedBanner(null);
                 if (errors.fullName)
                   setErrors((p) => ({ ...p, fullName: undefined }));
               }}
@@ -299,7 +320,7 @@ export function EditProfileScreen({ navigation }) {
               value={phone}
               onChangeText={(t) => {
                 setPhone(t);
-                setSavedBanner("");
+                setSavedBanner(null);
               }}
               keyboardType="phone-pad"
               placeholder="+91 98765 43210"
@@ -335,7 +356,7 @@ export function EditProfileScreen({ navigation }) {
               value={surgeryWeek}
               onChangeText={(t) => {
                 setSurgeryWeek(t);
-                setSavedBanner("");
+                setSavedBanner(null);
                 if (errors.surgeryWeek)
                   setErrors((p) => ({ ...p, surgeryWeek: undefined }));
               }}
@@ -489,10 +510,15 @@ export function EditProfileScreen({ navigation }) {
 
         {savedBanner ? (
           <View
+            accessibilityRole="alert"
             style={{
               marginTop: 14,
               borderRadius: 12,
-              backgroundColor: "#ECFDF5",
+              borderWidth: 1,
+              borderColor:
+                savedBanner.type === "error" ? "#FECACA" : "#A7F3D0",
+              backgroundColor:
+                savedBanner.type === "error" ? "#FEF2F2" : "#ECFDF5",
               paddingHorizontal: 14,
               paddingVertical: 10,
             }}
@@ -502,10 +528,10 @@ export function EditProfileScreen({ navigation }) {
                 textAlign: "center",
                 fontSize: 13,
                 fontWeight: "700",
-                color: "#047857",
+                color: savedBanner.type === "error" ? "#B91C1C" : "#047857",
               }}
             >
-              {savedBanner}
+              {savedBanner.text}
             </Text>
           </View>
         ) : null}
@@ -522,6 +548,7 @@ export function EditProfileScreen({ navigation }) {
           />
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <BottomNavBar navigation={navigation} activeRoute="EditProfile" />
 

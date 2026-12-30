@@ -39,6 +39,8 @@ export function SignUpScreen({ navigation }) {
   const [contact, setContact] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
@@ -245,6 +247,7 @@ export function SignUpScreen({ navigation }) {
                 </Text>
                 <TextInput
                   value={fullName}
+                  autoComplete="name"
                   onChangeText={(t) => {
                     setFullName(t);
                     if (errors.fullName)
@@ -294,6 +297,7 @@ export function SignUpScreen({ navigation }) {
                       setErrors((p) => ({ ...p, contact: undefined }));
                   }}
                   keyboardType={channel === "email" ? "email-address" : "phone-pad"}
+                  autoComplete={channel === "email" ? "email" : "tel"}
                   autoCapitalize="none"
                   placeholder={
                     channel === "email" ? "you@example.com" : "+91 98765 43210"
@@ -331,30 +335,51 @@ export function SignUpScreen({ navigation }) {
                 >
                   Password
                 </Text>
-                <TextInput
-                  value={password}
-                  onChangeText={(t) => {
-                    setPassword(t);
-                    if (errors.password)
-                      setErrors((p) => ({ ...p, password: undefined }));
+                <View
+                  style={{
+                    height: 48,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: COLORS.inputBorder,
+                    backgroundColor: "#FFFFFF",
+                    paddingHorizontal: 14,
                   }}
-                  secureTextEntry
-                  placeholder="At least 8 characters"
-                  placeholderTextColor="#94A3B8"
-                  style={[
-                    {
-                      height: 48,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: COLORS.inputBorder,
-                      backgroundColor: "#FFFFFF",
-                      paddingHorizontal: 14,
-                      fontSize: 15,
-                      color: COLORS.ink,
-                    },
-                    INPUT_STYLE,
-                  ]}
-                />
+                >
+                  <TextInput
+                    value={password}
+                    onChangeText={(t) => {
+                      setPassword(t);
+                      if (errors.password)
+                        setErrors((p) => ({ ...p, password: undefined }));
+                    }}
+                    secureTextEntry={!showPassword}
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                    placeholderTextColor="#94A3B8"
+                    style={[
+                      {
+                        flex: 1,
+                        height: 48,
+                        fontSize: 15,
+                        color: COLORS.ink,
+                      },
+                      INPUT_STYLE,
+                    ]}
+                  />
+                  <Pressable
+                    onPress={() => setShowPassword((prev) => !prev)}
+                    accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                    style={{ paddingLeft: 10, paddingVertical: 6 }}
+                  >
+                    <Ionicons
+                      name={showPassword ? "eye-outline" : "eye-off-outline"}
+                      size={20}
+                      color="#64748B"
+                    />
+                  </Pressable>
+                </View>
                 {errors.password ? (
                   <Text style={{ marginTop: 4, fontSize: 12, color: "#DC2626" }}>
                     {errors.password}
@@ -373,30 +398,55 @@ export function SignUpScreen({ navigation }) {
                 >
                   Confirm password
                 </Text>
-                <TextInput
-                  value={confirmPassword}
-                  onChangeText={(t) => {
-                    setConfirmPassword(t);
-                    if (errors.confirmPassword)
-                      setErrors((p) => ({ ...p, confirmPassword: undefined }));
+                <View
+                  style={{
+                    height: 48,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: COLORS.inputBorder,
+                    backgroundColor: "#FFFFFF",
+                    paddingHorizontal: 14,
                   }}
-                  secureTextEntry
-                  placeholder="Re-enter password"
-                  placeholderTextColor="#94A3B8"
-                  style={[
-                    {
-                      height: 48,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: COLORS.inputBorder,
-                      backgroundColor: "#FFFFFF",
-                      paddingHorizontal: 14,
-                      fontSize: 15,
-                      color: COLORS.ink,
-                    },
-                    INPUT_STYLE,
-                  ]}
-                />
+                >
+                  <TextInput
+                    value={confirmPassword}
+                    onChangeText={(t) => {
+                      setConfirmPassword(t);
+                      if (errors.confirmPassword)
+                        setErrors((p) => ({ ...p, confirmPassword: undefined }));
+                    }}
+                    secureTextEntry={!showConfirmPassword}
+                    autoComplete="new-password"
+                    placeholder="Re-enter password"
+                    placeholderTextColor="#94A3B8"
+                    style={[
+                      {
+                        flex: 1,
+                        height: 48,
+                        fontSize: 15,
+                        color: COLORS.ink,
+                      },
+                      INPUT_STYLE,
+                    ]}
+                  />
+                  <Pressable
+                    onPress={() => setShowConfirmPassword((prev) => !prev)}
+                    accessibilityLabel={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    style={{ paddingLeft: 10, paddingVertical: 6 }}
+                  >
+                    <Ionicons
+                      name={showConfirmPassword ? "eye-outline" : "eye-off-outline"}
+                      size={20}
+                      color="#64748B"
+                    />
+                  </Pressable>
+                </View>
                 {errors.confirmPassword ? (
                   <Text style={{ marginTop: 4, fontSize: 12, color: "#DC2626" }}>
                     {errors.confirmPassword}

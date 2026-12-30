@@ -28,6 +28,7 @@ import {
   filterWorkouts,
   formatMinutesToDuration,
   getWeekDateKeys,
+  isValidExternalVideoUrl,
 } from "../src/utils/workoutCalculations.js";
 
 describe("Diet tracker calculations", () => {
@@ -107,6 +108,15 @@ describe("Workout filtering, streak, and progress calculations", () => {
     assert.equal(summary.sessionsCount, 3);
     assert.equal(summary.goalCompletionPct, 60);
     assert.equal(summary.rows.length, 3);
+  });
+
+  it("validates external workout video URLs strictly as http(s)", () => {
+    assert.equal(isValidExternalVideoUrl("https://youtube.com/watch?v=abc"), true);
+    assert.equal(isValidExternalVideoUrl("http://vimeo.com/12345"), true);
+    assert.equal(isValidExternalVideoUrl("javascript:alert(1)"), false);
+    assert.equal(isValidExternalVideoUrl("file:///tmp/video.mp4"), false);
+    assert.equal(isValidExternalVideoUrl(""), false);
+    assert.equal(isValidExternalVideoUrl(null), false);
   });
 });
 

@@ -17,6 +17,7 @@ import {
   filterVideos,
   formatDurationLabel,
   formatUserSubtitle,
+  resolveSelectedThreadId,
 } from "../src/utils/dashboardUtils.js";
 
 describe("Overview KPIs and Needs attention", () => {
@@ -81,6 +82,55 @@ describe("Users filtering, sorting, and MELD subtitle guard", () => {
       "Arun K, recipient, week 6, MELD 14 (at profile setup)",
     );
     assert.equal(formatUserSubtitle(meena), "Meena S, donor, week 3");
+  });
+
+  it("searches users by email when email is present", () => {
+    const usersWithEmail = [
+      { ...INITIAL_USERS[0], email: "first.patient@livfit.app" },
+      { ...INITIAL_USERS[1], email: "second.donor@livfit.app" },
+    ];
+    const match = filterAndSortUsers(usersWithEmail, {
+      roleFilter: "All",
+      search: "second.donor",
+    });
+    assert.equal(match.length, 1);
+    assert.equal(match[0].id, usersWithEmail[1].id);
+  });
+});
+
+describe("Messages thread selection helper", () => {
+  const sampleThreads = [
+    { id: "req-1", userId: "u-1" },
+    { id: "req-2", userId: "u-1" },
+    { id: "req-3", userId: "u-2" },
+  ];
+
+  it("prioritizes manualId, then requestParam, then userParam, then first thread", () => {
+    assert.equal(resolveSelectedThreadId([], { requestParam: "req-1" }), null);
+    assert.equal(
+      resolveSelectedThreadId(sampleThreads, {
+        requestParam: "req-2",
+        userParam: "u-1",
+      }),
+      "req-2",
+    );
+    assert.equal(
+      resolveSelectedThreadId(sampleThreads, {
+        requestParam: "req-2",
+        userParam: "u-1",
+        manualId: "req-3",
+      }),
+      "req-3",
+    );
+    assert.equal(
+      resolveSelectedThreadId(sampleThreads, {
+        requestParam: "req-missing",
+        userParam: "u-2",
+        manualId: "req-stale",
+      }),
+      "req-3",
+    );
+    assert.equal(resolveSelectedThreadId(sampleThreads, {}), "req-1");
   });
 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text } from "react-native";
+import { Alert, Pressable, ScrollView, Text } from "react-native";
 import { DailyNutritionBanner } from "../../components/DailyNutritionBanner";
 import { GradientButton } from "../../components/GradientButton";
 import { MealEditorCard } from "../../components/MealEditorCard";
@@ -40,6 +40,7 @@ export function EditPastDayScreen({ navigation, route }) {
   const [draftMeals, setDraftMeals] = useState(() =>
     cloneDayMeals(getDayMeals(dateKey)),
   );
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const isMountedRef = useRef(true);
@@ -55,6 +56,7 @@ export function EditPastDayScreen({ navigation, route }) {
   const dayTotals = computeDayTotals(draftMeals, foodMap);
 
   function handleChangeFood(slotKey, itemId, nextFoodId) {
+    setIsDirty(true);
     setDraftMeals((prev) => ({
       ...prev,
       [slotKey]: (prev[slotKey] || []).map((item) =>
@@ -64,6 +66,7 @@ export function EditPastDayScreen({ navigation, route }) {
   }
 
   function handleChangeQty(slotKey, itemId, delta) {
+    setIsDirty(true);
     setDraftMeals((prev) => ({
       ...prev,
       [slotKey]: (prev[slotKey] || [])
@@ -77,6 +80,7 @@ export function EditPastDayScreen({ navigation, route }) {
   }
 
   function handleAddFood(slotKey, foodId) {
+    setIsDirty(true);
     setDraftMeals((prev) => ({
       ...prev,
       [slotKey]: [
@@ -90,12 +94,33 @@ export function EditPastDayScreen({ navigation, route }) {
     }));
   }
 
+  function handleExit() {
+    if (saving) return;
+    if (!isDirty) {
+      navigation.goBack();
+      return;
+    }
+    Alert.alert(
+      "Discard unsaved changes?",
+      "Your meal edits for this day have not been saved.",
+      [
+        { text: "Keep editing", style: "cancel" },
+        {
+          text: "Discard",
+          style: "destructive",
+          onPress: () => navigation.goBack(),
+        },
+      ],
+    );
+  }
+
   async function handleSave() {
     if (saving) return;
     setSaving(true);
     setSaveError("");
     try {
       await saveDayMeals(dateKey, draftMeals);
+      setIsDirty(false);
       navigation.goBack();
     } catch {
       if (isMountedRef.current) {
@@ -112,7 +137,7 @@ export function EditPastDayScreen({ navigation, route }) {
     <ScreenBackground>
       <ScreenHeader
         title={`Edit ${shortDate}`}
-        onBack={() => navigation.goBack()}
+        onBack={handleExit}
       />
 
       <ScrollView
@@ -172,7 +197,7 @@ export function EditPastDayScreen({ navigation, route }) {
         />
 
         <Pressable
-          onPress={() => navigation.goBack()}
+          onPress={handleExit}
           disabled={saving}
           style={{
             marginTop: 14,

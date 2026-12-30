@@ -25,6 +25,8 @@ export default function SignUpPage() {
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   function updateField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -97,6 +99,7 @@ export default function SignUpPage() {
           <input
             id="signup-name"
             type="text"
+            autoComplete="name"
             value={form.fullName}
             onChange={(e) => updateField("fullName", e.target.value)}
             placeholder="Dr. Priya Nair"
@@ -119,6 +122,7 @@ export default function SignUpPage() {
           <input
             id="signup-email"
             type="email"
+            autoComplete="email"
             value={form.email}
             onChange={(e) => updateField("email", e.target.value)}
             placeholder="name@livfitcare.org"
@@ -160,14 +164,25 @@ export default function SignUpPage() {
           >
             Password
           </label>
-          <input
-            id="signup-password"
-            type="password"
-            value={form.password}
-            onChange={(e) => updateField("password", e.target.value)}
-            placeholder="At least 8 chars with letter and number"
-            className={inputClass}
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="signup-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(e) => updateField("password", e.target.value)}
+              placeholder="At least 8 chars with letter and number"
+              className="h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 pr-16 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 cursor-pointer px-3.5 text-xs font-semibold text-[#475569] hover:text-[#0B3575]"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
           {errors.password ? (
             <p className="mt-1 text-xs font-medium text-red-600">
               {errors.password}
@@ -182,14 +197,27 @@ export default function SignUpPage() {
           >
             Confirm password
           </label>
-          <input
-            id="signup-confirm"
-            type="password"
-            value={form.confirmPassword}
-            onChange={(e) => updateField("confirmPassword", e.target.value)}
-            placeholder="Re-enter password"
-            className={inputClass}
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="signup-confirm"
+              type={showConfirmPassword ? "text" : "password"}
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={(e) => updateField("confirmPassword", e.target.value)}
+              placeholder="Re-enter password"
+              className="h-11 w-full rounded-lg border border-[#94A3B8] bg-white px-3.5 pr-16 text-sm text-[#0B0F19] outline-none transition-colors focus:border-[#0B3575] focus:ring-2 focus:ring-[#0B3575]/15"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              aria-label={
+                showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+              }
+              className="absolute inset-y-0 right-0 cursor-pointer px-3.5 text-xs font-semibold text-[#475569] hover:text-[#0B3575]"
+            >
+              {showConfirmPassword ? "Hide" : "Show"}
+            </button>
+          </div>
           {errors.confirmPassword ? (
             <p className="mt-1 text-xs font-medium text-red-600">
               {errors.confirmPassword}

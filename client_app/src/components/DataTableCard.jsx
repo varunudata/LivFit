@@ -93,8 +93,10 @@ export function DataTableCard({
               {columns.map((col) => (
                 <Text
                   key={col.key}
+                  numberOfLines={2}
                   style={{
                     flex: col.flex ?? 1,
+                    paddingRight: col.align === "right" ? 0 : 8,
                     fontSize: 13,
                     color: COLORS.slate,
                     fontWeight: col.align === "right" ? "600" : "400",

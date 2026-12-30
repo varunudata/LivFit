@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { DailyNutritionBanner } from "../../components/DailyNutritionBanner";
 import { DataTableCard } from "../../components/DataTableCard";
@@ -55,7 +55,14 @@ function formatWeekRangeLabel(weekKeys) {
  */
 export function DietRecallScreen({ navigation }) {
   const { navigatingKey, navigateWithLoading } = useNavLoading(navigation);
-  const { foodLibrary, dietLogsByDate, nutritionTargets, getDayMeals } = useAppContext();
+  const {
+    foodLibrary,
+    dietLogsByDate,
+    nutritionTargets,
+    getDayMeals,
+    workspaceRefreshing,
+    refreshWorkspace,
+  } = useAppContext();
   const foodMap = buildFoodMap(foodLibrary);
   const todayDate = new Date();
   const todayKey = formatDateKey(todayDate);
@@ -93,6 +100,14 @@ export function DietRecallScreen({ navigation }) {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={workspaceRefreshing}
+            onRefresh={refreshWorkspace}
+            tintColor={COLORS.navy}
+            colors={[COLORS.navy]}
+          />
+        }
       >
         <SegmentedTabs
           options={[
@@ -248,7 +263,7 @@ export function DietRecallScreen({ navigation }) {
                 color: COLORS.muted,
               }}
             >
-              Sample data. Averages count logged days only (
+              Averages count logged days only (
               {weeklySummary.loggedDays} logged day
               {weeklySummary.loggedDays === 1 ? "" : "s"}).
             </Text>
@@ -291,7 +306,7 @@ export function DietRecallScreen({ navigation }) {
                 color: COLORS.muted,
               }}
             >
-              Sample data. Averages count logged days only (
+              Averages count logged days only (
               {monthlySummary.loggedDays} logged day
               {monthlySummary.loggedDays === 1 ? "" : "s"}).
             </Text>

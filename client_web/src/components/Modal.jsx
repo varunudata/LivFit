@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 
 export function Modal({
   open,
@@ -11,17 +11,36 @@ export function Modal({
   maxWidthClass = "max-w-[760px]",
   children,
 }) {
+  const titleId = useId();
+  const subtitleId = useId();
+  const panelRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
   useEffect(() => {
     if (!open) return undefined;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
     function handleKeyDown(event) {
       if (event.key === "Escape" && !preventClose) onClose();
     }
     document.addEventListener("keydown", handleKeyDown);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const focusTimer = window.setTimeout(() => {
+      panelRef.current?.focus();
+    }, 0);
+
     return () => {
+      window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = prevOverflow;
+      if (previousFocusRef.current && document.contains(previousFocusRef.current)) {
+        previousFocusRef.current.focus();
+      }
     };
   }, [open, onClose, preventClose]);
 
@@ -33,19 +52,27 @@ export function Modal({
       onClick={preventClose ? undefined : onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby={titleId}
+      aria-describedby={subtitle ? subtitleId : undefined}
     >
       <div
-        className={`relative my-auto w-full ${maxWidthClass} rounded-2xl border border-[#E6ECF5] bg-white p-6 shadow-2xl sm:p-8`}
+        ref={panelRef}
+        tabIndex={-1}
+        className={`relative my-auto w-full ${maxWidthClass} rounded-2xl border border-[#E6ECF5] bg-white p-6 shadow-2xl outline-none sm:p-8`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-[20px] font-bold tracking-tight text-[#0B0F19] sm:text-[22px]">
+            <h2
+              id={titleId}
+              className="text-[20px] font-bold tracking-tight text-[#0B0F19] sm:text-[22px]"
+            >
               {title}
             </h2>
             {subtitle ? (
-              <p className="mt-1.5 text-sm text-[#4B5563]">{subtitle}</p>
+              <p id={subtitleId} className="mt-1.5 text-sm text-[#4B5563]">
+                {subtitle}
+              </p>
             ) : null}
           </div>
           <button

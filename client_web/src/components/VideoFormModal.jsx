@@ -34,6 +34,7 @@ export function VideoFormModal({
     fileName: initialVideo?.fileName ?? "",
   });
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -83,9 +84,14 @@ export function VideoFormModal({
       return;
     }
     setErrors({});
+    setSubmitError("");
     setSubmitting(true);
     try {
       await onSubmit(parsed.data);
+    } catch (err) {
+      if (isMountedRef.current) {
+        setSubmitError(err?.message || "Failed to save workout video.");
+      }
     } finally {
       if (isMountedRef.current) {
         setSubmitting(false);
@@ -95,11 +101,17 @@ export function VideoFormModal({
 
   async function handleConfirmDelete() {
     if (deleting) return;
+    setSubmitError("");
     setDeleting(true);
     try {
       await onDelete(initialVideo.id);
       if (isMountedRef.current) {
         setConfirmOpen(false);
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setConfirmOpen(false);
+        setSubmitError(err?.message || "Failed to delete workout video.");
       }
     } finally {
       if (isMountedRef.current) {
@@ -309,6 +321,15 @@ export function VideoFormModal({
               ) : null}
             </div>
           </fieldset>
+
+          {submitError ? (
+            <div
+              role="alert"
+              className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700"
+            >
+              {submitError}
+            </div>
+          ) : null}
 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
             <div>

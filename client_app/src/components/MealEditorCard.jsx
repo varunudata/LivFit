@@ -120,6 +120,7 @@ export function MealEditorCard({
                 activeOpacity={0.8}
                 disabled={Boolean(busyKey)}
                 onPress={() => setPickerItemId(item.id)}
+                accessibilityLabel={`Change food, currently ${displayName}`}
                 style={{
                   flex: 1,
                   height: 44,
@@ -327,25 +328,44 @@ export function MealEditorCard({
               </Pressable>
             </View>
 
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search food library..."
-              placeholderTextColor="#94A3B8"
-              style={[
-                {
-                  height: 44,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: COLORS.inputBorder,
-                  paddingHorizontal: 14,
-                  fontSize: 14,
-                  color: COLORS.ink,
-                  marginBottom: 10,
-                },
-                INPUT_STYLE,
-              ]}
-            />
+            <View
+              style={{
+                height: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: COLORS.inputBorder,
+                paddingHorizontal: 14,
+                marginBottom: 10,
+              }}
+            >
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search food library..."
+                placeholderTextColor="#94A3B8"
+                accessibilityLabel="Search food library"
+                style={[
+                  {
+                    flex: 1,
+                    height: 42,
+                    fontSize: 14,
+                    color: COLORS.ink,
+                  },
+                  INPUT_STYLE,
+                ]}
+              />
+              {search.length > 0 ? (
+                <Pressable
+                  onPress={() => setSearch("")}
+                  accessibilityLabel="Clear food search"
+                  style={{ paddingLeft: 6 }}
+                >
+                  <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                </Pressable>
+              ) : null}
+            </View>
 
             <FlatList
               data={filteredFoods}

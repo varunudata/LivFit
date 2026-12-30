@@ -28,6 +28,7 @@ export function MyProfileModal({
     confirmPassword: "",
   });
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const isMountedRef = useRef(true);
@@ -55,9 +56,14 @@ export function MyProfileModal({
       return;
     }
     setErrors({});
+    setSubmitError("");
     setSaving(true);
     try {
       await onSave(parsed.data);
+    } catch (err) {
+      if (isMountedRef.current) {
+        setSubmitError(err?.message || "Failed to update profile.");
+      }
     } finally {
       if (isMountedRef.current) {
         setSaving(false);
@@ -201,6 +207,15 @@ export function MyProfileModal({
           </div>
         </div>
 
+        {submitError ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700"
+          >
+            {submitError}
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
           <LoadingButton
             type="button"
@@ -253,6 +268,7 @@ export function StaffRolesModal({
     role: "Doctor",
   });
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [pendingRemove, setPendingRemove] = useState(null);
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -278,11 +294,16 @@ export function StaffRolesModal({
       return;
     }
     setErrors({});
+    setSubmitError("");
     setInviting(true);
     try {
       await onInvite(parsed.data);
       if (isMountedRef.current) {
         setForm({ fullName: "", email: "", role: "Doctor" });
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setSubmitError(err?.message || "Failed to create staff account.");
       }
     } finally {
       if (isMountedRef.current) {
@@ -293,11 +314,17 @@ export function StaffRolesModal({
 
   async function handleConfirmRemove() {
     if (!pendingRemove || removing) return;
+    setSubmitError("");
     setRemoving(true);
     try {
       await onRemove(pendingRemove.id);
       if (isMountedRef.current) {
         setPendingRemove(null);
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setPendingRemove(null);
+        setSubmitError(err?.message || "Failed to remove staff account.");
       }
     } finally {
       if (isMountedRef.current) {
@@ -361,9 +388,7 @@ export function StaffRolesModal({
                     </span>
                   </td>
                   <td className="py-2.5 text-right">
-                    {m.email === "admin@livfitcare.org" ? (
-                      <span className="text-xs text-[#6B7280]">Owner</span>
-                    ) : m.email === currentUserEmail ? (
+                    {m.email === currentUserEmail ? (
                       <span className="text-xs text-[#6B7280]">Current user</span>
                     ) : (
                       <button
@@ -391,6 +416,7 @@ export function StaffRolesModal({
             <div>
               <input
                 type="text"
+                aria-label="Staff full name"
                 placeholder="Full name"
                 value={form.fullName}
                 onChange={(e) =>
@@ -405,6 +431,7 @@ export function StaffRolesModal({
             <div>
               <input
                 type="email"
+                aria-label="Staff work email"
                 placeholder="work@livfitcare.org"
                 value={form.email}
                 onChange={(e) =>
@@ -418,6 +445,7 @@ export function StaffRolesModal({
             </div>
             <div className="flex gap-2">
               <select
+                aria-label="Staff role"
                 value={form.role}
                 onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
                 className="h-10 flex-1 rounded-lg border border-[#94A3B8] bg-white px-2.5 text-sm text-[#0B0F19] outline-none focus:border-[#0B3575]"
@@ -437,6 +465,14 @@ export function StaffRolesModal({
               </LoadingButton>
             </div>
           </div>
+          {submitError ? (
+            <div
+              role="alert"
+              className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700"
+            >
+              {submitError}
+            </div>
+          ) : null}
         </form>
         </>
         )}
@@ -466,6 +502,7 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
     fluid: String(targets.fluid),
   });
   const [errors, setErrors] = useState({});
+  const [targetsError, setTargetsError] = useState("");
   const [saving, setSaving] = useState(false);
   const isMountedRef = useRef(true);
 
@@ -493,9 +530,14 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
       return;
     }
     setErrors({});
+    setTargetsError("");
     setSaving(true);
     try {
       await onSave(parsed.data);
+    } catch (err) {
+      if (isMountedRef.current) {
+        setTargetsError(err?.message || "Failed to save targets.");
+      }
     } finally {
       if (isMountedRef.current) {
         setSaving(false);
@@ -548,6 +590,15 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
           ))}
         </div>
 
+        {targetsError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700"
+          >
+            {targetsError}
+          </div>
+        ) : null}
+
         <div className="mt-6 flex items-center justify-end gap-3">
           <button
             type="button"
@@ -573,6 +624,7 @@ export function DailyTargetsModal({ open, targets, onSave, onClose }) {
 
 export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
   const [draft, setDraft] = useState(prefs);
+  const [prefsError, setPrefsError] = useState("");
   const [saving, setSaving] = useState(false);
   const isMountedRef = useRef(true);
 
@@ -585,9 +637,14 @@ export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
 
   async function handleSavePrefs() {
     if (saving) return;
+    setPrefsError("");
     setSaving(true);
     try {
       await onSave(draft);
+    } catch (err) {
+      if (isMountedRef.current) {
+        setPrefsError(err?.message || "Failed to save preferences.");
+      }
     } finally {
       if (isMountedRef.current) {
         setSaving(false);
@@ -651,6 +708,15 @@ export function NotificationPrefsModal({ open, prefs, onSave, onClose }) {
         ))}
       </div>
 
+      {prefsError ? (
+        <div
+          role="alert"
+          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700"
+        >
+          {prefsError}
+        </div>
+      ) : null}
+
       <div className="mt-6 flex items-center justify-end gap-3">
         <button
           type="button"
@@ -679,7 +745,7 @@ export function ActivityLogModal({ open, entries, onClose }) {
     <Modal
       open={open}
       title="Activity log"
-      subtitle="Audit trail of recent actions in this session."
+      subtitle="Recent staff and admin actions recorded on the server."
       onClose={onClose}
       maxWidthClass="max-w-[680px]"
     >

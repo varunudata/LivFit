@@ -12,6 +12,7 @@ import {
   StaffRolesModal,
 } from "@/components/SettingsModals";
 import { useAppContext } from "@/context/AppContext";
+import { extractApiErrorMessage } from "@/lib/api";
 
 /**
  * WEB19 — Admin settings screen.
@@ -34,18 +35,18 @@ export default function SettingsPage() {
 
   const [activeModal, setActiveModal] = useState(null);
   const [modalNonce, setModalNonce] = useState(0);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(null);
 
   function openModal(key) {
     setModalNonce((n) => n + 1);
     setActiveModal(key);
   }
 
-  function showToast(message) {
-    setToast(message);
+  function showToast(type, text) {
+    setToast({ type, text });
     window.setTimeout(() => {
-      setToast((prev) => (prev === message ? "" : prev));
-    }, 3000);
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 3500);
   }
 
   const rows = [
@@ -85,10 +86,14 @@ export default function SettingsPage() {
     <DashboardShell title="Admin settings">
       {toast ? (
         <div
-          role="status"
-          className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800"
+          role={toast.type === "error" ? "alert" : "status"}
+          className={`mb-4 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+            toast.type === "error"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          }`}
         >
-          {toast}
+          {toast.text}
         </div>
       ) : null}
 
@@ -137,9 +142,11 @@ export default function SettingsPage() {
             try {
               await updateStaffProfile(data);
               setActiveModal(null);
-              showToast("Profile updated.");
+              showToast("success", "Profile updated.");
             } catch (err) {
-              showToast(err?.response?.data?.message || "Failed to update profile.");
+              const msg = extractApiErrorMessage(err, "Failed to update profile.");
+              showToast("error", msg);
+              throw new Error(msg);
             }
           }}
           onLogout={async () => {
@@ -160,17 +167,21 @@ export default function SettingsPage() {
           onInvite={async (data) => {
             try {
               await inviteStaffMember(data);
-              showToast(`Staff account created for ${data.fullName}.`);
+              showToast("success", `Staff account created for ${data.fullName}.`);
             } catch (err) {
-              showToast(err?.response?.data?.message || "Failed to create staff account.");
+              const msg = extractApiErrorMessage(err, "Failed to create staff account.");
+              showToast("error", msg);
+              throw new Error(msg);
             }
           }}
           onRemove={async (memberId) => {
             try {
               await removeStaffMember(memberId);
-              showToast("Staff account deactivated.");
+              showToast("success", "Staff account deactivated.");
             } catch (err) {
-              showToast(err?.response?.data?.message || "Failed to remove staff account.");
+              const msg = extractApiErrorMessage(err, "Failed to remove staff account.");
+              showToast("error", msg);
+              throw new Error(msg);
             }
           }}
         />
@@ -186,9 +197,11 @@ export default function SettingsPage() {
             try {
               await updateDailyTargets(data);
               setActiveModal(null);
-              showToast("Default daily targets saved.");
+              showToast("success", "Default daily targets saved.");
             } catch (err) {
-              showToast(err?.response?.data?.message || "Failed to save targets.");
+              const msg = extractApiErrorMessage(err, "Failed to save targets.");
+              showToast("error", msg);
+              throw new Error(msg);
             }
           }}
         />
@@ -204,9 +217,11 @@ export default function SettingsPage() {
             try {
               await updateNotificationPrefs(data);
               setActiveModal(null);
-              showToast("Notification preferences updated.");
+              showToast("success", "Notification preferences updated.");
             } catch (err) {
-              showToast(err?.response?.data?.message || "Failed to save preferences.");
+              const msg = extractApiErrorMessage(err, "Failed to save preferences.");
+              showToast("error", msg);
+              throw new Error(msg);
             }
           }}
         />

@@ -38,27 +38,33 @@ export function FoodEatenModal({ open, data, onClose }) {
       </div>
 
       <div className="mt-6 overflow-x-auto">
-        <table className="w-full min-w-[440px] border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-[#E6ECF5] text-[#0B0F19]">
-              <th className="py-3 pr-4 font-bold">Food</th>
-              <th className="py-3 pr-4 font-bold">Total eaten</th>
-              <th className="py-3 font-bold">Unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((row) => (
-              <tr
-                key={row.food}
-                className="border-b border-[#EDF1F7] last:border-b-0"
-              >
-                <td className="py-3 pr-4 text-[#0B0F19]">{row.food}</td>
-                <td className="py-3 pr-4 text-[#0B0F19]">{row.total}</td>
-                <td className="py-3 text-[#374151]">{row.unit}</td>
+        {!data.rows || data.rows.length === 0 ? (
+          <p className="py-8 text-center text-sm text-[#6B7280]">
+            No foods logged during this period.
+          </p>
+        ) : (
+          <table className="w-full min-w-[440px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#E6ECF5] text-[#0B0F19]">
+                <th className="py-3 pr-4 font-bold">Food</th>
+                <th className="py-3 pr-4 font-bold">Total eaten</th>
+                <th className="py-3 font-bold">Unit</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr
+                  key={row.food}
+                  className="border-b border-[#EDF1F7] last:border-b-0"
+                >
+                  <td className="py-3 pr-4 text-[#0B0F19]">{row.food}</td>
+                  <td className="py-3 pr-4 text-[#0B0F19]">{row.total}</td>
+                  <td className="py-3 text-[#374151]">{row.unit}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </Modal>
   );
